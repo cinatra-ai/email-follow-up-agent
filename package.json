@@ -32,14 +32,6 @@
         "objectTypeId": "@cinatra-ai/email:body"
       }
     ],
-    "fieldRenderers": [
-      {
-        "id": "@cinatra-ai/email-follow-up-agent:output",
-        "kind": "email-drafts-review",
-        "priority": 80,
-        "a2uiTranslator": "followups-output"
-      }
-    ],
     "consumes": [],
     "packageType": "agent",
     "manifestVersion": 1,
