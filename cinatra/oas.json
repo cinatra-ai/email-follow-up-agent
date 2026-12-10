@@ -27,6 +27,7 @@
     {
       "title": "followUpDays",
       "type": "array",
+      "description": "Whole numbers from 1 to 30: the days after the first email on which a follow-up goes out.",
       "json_schema": {
         "items": {
           "type": "integer"
@@ -43,6 +44,7 @@
     {
       "title": "followupBundle",
       "type": "object",
+      "default": {},
       "json_schema": {
         "properties": {
           "draftedEmails": {
@@ -79,11 +81,13 @@
     },
     {
       "title": "followupDigest",
-      "type": "string"
+      "type": "string",
+      "default": ""
     },
     {
       "title": "summary",
-      "type": "string"
+      "type": "string",
+      "default": ""
     }
   ],
   "start_node": {
@@ -92,6 +96,21 @@
   "nodes": [
     {
       "$component_ref": "start"
+    },
+    {
+      "$component_ref": "cadence_wrap"
+    },
+    {
+      "$component_ref": "cadence_days"
+    },
+    {
+      "$component_ref": "cadence_branch"
+    },
+    {
+      "$component_ref": "cadence_refuse"
+    },
+    {
+      "$component_ref": "cadence_refused"
     },
     {
       "$component_ref": "followup"
@@ -106,12 +125,74 @@
   "control_flow_connections": [
     {
       "component_type": "ControlFlowEdge",
-      "name": "start_to_followup",
+      "name": "start_to_cadence_wrap",
       "from_node": {
         "$component_ref": "start"
       },
       "to_node": {
+        "$component_ref": "cadence_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "cadence_wrap_to_cadence_days",
+      "from_node": {
+        "$component_ref": "cadence_wrap"
+      },
+      "to_node": {
+        "$component_ref": "cadence_days"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "cadence_days_to_cadence_branch",
+      "from_node": {
+        "$component_ref": "cadence_days"
+      },
+      "to_node": {
+        "$component_ref": "cadence_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "cadence_branch_ok_to_followup",
+      "from_node": {
+        "$component_ref": "cadence_branch"
+      },
+      "from_branch": "ok",
+      "to_node": {
         "$component_ref": "followup"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "cadence_branch_default_to_cadence_refuse",
+      "from_node": {
+        "$component_ref": "cadence_branch"
+      },
+      "from_branch": "default",
+      "to_node": {
+        "$component_ref": "cadence_refuse"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "cadence_refuse_to_cadence_refused",
+      "from_node": {
+        "$component_ref": "cadence_refuse"
+      },
+      "to_node": {
+        "$component_ref": "cadence_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "cadence_refused_to_end",
+      "from_node": {
+        "$component_ref": "cadence_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
       }
     },
     {
@@ -150,15 +231,87 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "start_to_followup_followUpDays",
+      "name": "start_to_cadence_wrap_followUpDays",
       "source_node": {
         "$component_ref": "start"
       },
       "source_output": "followUpDays",
       "destination_node": {
+        "$component_ref": "cadence_wrap"
+      },
+      "destination_input": "followUpDays"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "cadence_wrap_to_cadence_days_text",
+      "source_node": {
+        "$component_ref": "cadence_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "cadence_days"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "cadence_days_to_cadence_branch_verdict",
+      "source_node": {
+        "$component_ref": "cadence_days"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "cadence_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "cadence_days_to_followup_followUpDays",
+      "source_node": {
+        "$component_ref": "cadence_days"
+      },
+      "source_output": "days",
+      "destination_node": {
         "$component_ref": "followup"
       },
       "destination_input": "followUpDays"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "cadence_days_to_cadence_refuse_sentence",
+      "source_node": {
+        "$component_ref": "cadence_days"
+      },
+      "source_output": "sentence",
+      "destination_node": {
+        "$component_ref": "cadence_refuse"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "cadence_days_to_cadence_refused_sentence",
+      "source_node": {
+        "$component_ref": "cadence_days"
+      },
+      "source_output": "sentence",
+      "destination_node": {
+        "$component_ref": "cadence_refused"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_cadence_refuse_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "agent_run_id",
+      "destination_node": {
+        "$component_ref": "cadence_refuse"
+      },
+      "destination_input": "agent_run_id"
     },
     {
       "component_type": "DataFlowEdge",
@@ -234,10 +387,7 @@
           ],
           "hidden": [
             "agent_run_id"
-          ],
-          "inputRenderers": {
-            "followUpDays": "@cinatra-ai/email-follow-up-agent:follow-up-cadence"
-          }
+          ]
         }
       },
       "inputs": [
@@ -251,6 +401,7 @@
         {
           "title": "followUpDays",
           "type": "array",
+          "description": "Whole numbers from 1 to 30: the days after the first email on which a follow-up goes out.",
           "json_schema": {
             "items": {
               "type": "integer"
@@ -264,6 +415,177 @@
         }
       ]
     },
+    "cadence_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "cadence_wrap",
+      "name": "Hand the follow-up days to their check",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Hands the follow-up days from the start form (followUpDays) to cadence_days as ONE JSON object, every backtick written as \\u0060, so the text holds no code fence and the extractor reads it whole. The days are a value in that JSON text, never part of a template or a program. It reads nothing and calls nothing."
+        }
+      },
+      "inputs": [
+        {
+          "title": "followUpDays",
+          "default": null
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{\"followUpDays\": {{ followUpDays | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "cadence_days": {
+      "component_type": "PluginExtractNode",
+      "id": "cadence_days",
+      "name": "Read the follow-up days as whole numbers",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Reads the follow-up days the start form handed on. The start form's list field hands on text lines, and a caller may hand on numbers; both are read the same way. A number must be whole, a line must be whole digits after its surrounding blanks are cut (no sign, fraction or exponent), and a blank line is dropped. Each day must lie from 1 to 30, at least one day must remain, and the order is kept as entered; a day entered twice stays, as on the former screen. A list that passes answers ok with the days as whole numbers; anything else answers refused with one plain sentence that names the first bad value (cut to 20 plain characters) and the rule. It reads nothing."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "days",
+          "type": "array",
+          "default": [],
+          "json_schema": {
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The follow-up days could not be read. Enter whole numbers from 1 to 30, one per line."
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def digits: explode | (length > 0) and all(.[]; . >= 48 and . <= 57); def whole: if type == \"number\" then (if . == floor then floor else null end) elif type == \"string\" then (jstrim | if digits then (explode | reduce .[] as $c (0; . * 10 + ($c - 48))) else null end) else null end; def tame: explode | map(if . == 32 or . == 43 or . == 44 or . == 45 or . == 46 or (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) then . else 63 end) | implode; def shown: (if type == \"string\" then jstrim else tojson end) | tame | if length > 20 then .[0:20] + \"...\" else . end; def rule: \" Enter whole numbers from 1 to 30, one per line.\"; def result: .followUpDays as $v | if ($v | type) != \"array\" then {verdict: \"refused\", sentence: (\"The follow-up days were not given as a list.\" + rule)} else [$v[] | select((type == \"string\" and jstrim == \"\") | not) | {orig: ., n: whole} | .p = (if .n == null then \"form\" elif (.n < 1 or .n > 30) then \"range\" else null end)] as $L | ([$L[] | select(.p != null)] | .[0]) as $f | if $f != null then {verdict: \"refused\", sentence: (\"The follow-up day '\" + ($f.orig | shown) + \"' is \" + (if $f.p == \"form\" then \"not a whole number.\" else \"not between 1 and 30.\" end) + rule)} elif ($L | length) == 0 then {verdict: \"refused\", sentence: (\"No follow-up day was entered.\" + rule)} else {verdict: \"ok\", days: [$L[].n]} end end; result | .verdict",
+        "days": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def digits: explode | (length > 0) and all(.[]; . >= 48 and . <= 57); def whole: if type == \"number\" then (if . == floor then floor else null end) elif type == \"string\" then (jstrim | if digits then (explode | reduce .[] as $c (0; . * 10 + ($c - 48))) else null end) else null end; def tame: explode | map(if . == 32 or . == 43 or . == 44 or . == 45 or . == 46 or (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) then . else 63 end) | implode; def shown: (if type == \"string\" then jstrim else tojson end) | tame | if length > 20 then .[0:20] + \"...\" else . end; def rule: \" Enter whole numbers from 1 to 30, one per line.\"; def result: .followUpDays as $v | if ($v | type) != \"array\" then {verdict: \"refused\", sentence: (\"The follow-up days were not given as a list.\" + rule)} else [$v[] | select((type == \"string\" and jstrim == \"\") | not) | {orig: ., n: whole} | .p = (if .n == null then \"form\" elif (.n < 1 or .n > 30) then \"range\" else null end)] as $L | ([$L[] | select(.p != null)] | .[0]) as $f | if $f != null then {verdict: \"refused\", sentence: (\"The follow-up day '\" + ($f.orig | shown) + \"' is \" + (if $f.p == \"form\" then \"not a whole number.\" else \"not between 1 and 30.\" end) + rule)} elif ($L | length) == 0 then {verdict: \"refused\", sentence: (\"No follow-up day was entered.\" + rule)} else {verdict: \"ok\", days: [$L[].n]} end end; result | .days // []",
+        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def digits: explode | (length > 0) and all(.[]; . >= 48 and . <= 57); def whole: if type == \"number\" then (if . == floor then floor else null end) elif type == \"string\" then (jstrim | if digits then (explode | reduce .[] as $c (0; . * 10 + ($c - 48))) else null end) else null end; def tame: explode | map(if . == 32 or . == 43 or . == 44 or . == 45 or . == 46 or (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) then . else 63 end) | implode; def shown: (if type == \"string\" then jstrim else tojson end) | tame | if length > 20 then .[0:20] + \"...\" else . end; def rule: \" Enter whole numbers from 1 to 30, one per line.\"; def result: .followUpDays as $v | if ($v | type) != \"array\" then {verdict: \"refused\", sentence: (\"The follow-up days were not given as a list.\" + rule)} else [$v[] | select((type == \"string\" and jstrim == \"\") | not) | {orig: ., n: whole} | .p = (if .n == null then \"form\" elif (.n < 1 or .n > 30) then \"range\" else null end)] as $L | ([$L[] | select(.p != null)] | .[0]) as $f | if $f != null then {verdict: \"refused\", sentence: (\"The follow-up day '\" + ($f.orig | shown) + \"' is \" + (if $f.p == \"form\" then \"not a whole number.\" else \"not between 1 and 30.\" end) + rule)} elif ($L | length) == 0 then {verdict: \"refused\", sentence: (\"No follow-up day was entered.\" + rule)} else {verdict: \"ok\", days: [$L[].n]} end end; result | .sentence // \"\""
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "cadence_branch": {
+      "component_type": "BranchingNode",
+      "id": "cadence_branch",
+      "name": "Draft only when the follow-up days passed",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "ok goes on to the drafting step; every other verdict goes to cadence_refuse, which fails the run with the sentence of cadence_days. No email is drafted for days that did not pass."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "ok"
+      ],
+      "mapping": {
+        "ok": "ok"
+      }
+    },
+    "cadence_refuse": {
+      "component_type": "ApiNode",
+      "id": "cadence_refuse",
+      "name": "Fail the run with the sentence of cadence_days",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "{{ sentence }}"
+        },
+        "agent_run_id": "{{ agent_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The follow-up days could not be read. Enter whole numbers from 1 to 30, one per line."
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Calls the application's run_refuse with the sentence of cadence_days, so this step fails and the run ends as failed with that sentence, before any email is drafted. It reads and writes nothing."
+        }
+      }
+    },
+    "cadence_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "cadence_refused",
+      "name": "The follow-up days could not be used",
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The follow-up days could not be read. Enter whole numbers from 1 to 30, one per line."
+        }
+      ],
+      "message": "{{ sentence }}",
+      "metadata": {
+        "cinatra": {
+          "purpose": "plain-language-ending-of-refused-follow-up-days",
+          "description": "Reached only if the run_refuse step before it does not fail the run: the same sentence as the closing message, then the end. Drafting is never reached from here."
+        }
+      }
+    },
     "followup": {
       "component_type": "ApiNode",
       "id": "followup",
@@ -271,7 +593,7 @@
       "url": "{{CINATRA_BASE_URL}}/api/llm-bridge",
       "http_method": "POST",
       "data": {
-        "system": "You are an email follow-up drafting agent. Generate a follow-up email sequence for an outreach campaign and return it as JSON with exactly three top-level keys: {\"followupBundle\":{\"draftedEmails\":[{\"recipientId\":\"follow-up-<stepNumber>\",\"recipientName\":\"\",\"recipientEmail\":\"\",\"subject\":\"<subject>\",\"body\":\"<body>\",\"followUpDay\":<day offset>}],\"summary\":\"<one sentence summary>\"},\"followupDigest\":\"<markdown>\",\"summary\":\"<same one sentence summary>\"}. `followupDigest` MUST be a verbatim Markdown rendering of `followupBundle.draftedEmails` — one `## Follow-up <stepNumber> (day <followUpDay>)` section per drafted email, each followed by `**Subject:** <subject>` then the body — never independently redrafted content. PERSIST STEP — BEFORE returning the JSON, call objects_save EXACTLY ONCE to write the generated bundle as this run's durable follow-up-bundle record. Use exactly this structure:\n  objects_save({\"typeHint\":\"@cinatra-ai/campaigns:email-followup-bundle\",\"rawData\":{\"cinatra_agent_run_id\":\"<the agent_run_id input>\",\"campaignId\":\"<the campaignId input>\",\"draftedEmails\":[ ...the SAME draftedEmails array you return in followupBundle... ],\"summary\":\"<the same summary>\"}})\nCall objects_save once only — do not save any other object type and do not send email; this agent only drafts follow-ups.\n\nYou are the email follow-up generation stage of an email outreach workflow.\n\n## Inputs\n\n- `campaignId` — UUID of the outreach campaign\n- `followUpDays` — array of integers (cadence in days). Collected from the user via the\n  `follow-up-cadence` renderer.\n- `agent_run_id` — injected by the runtime (hidden)\n\n## Steps\n\nSTEP 1 — Generate follow-up sequence:\nFor each step in the cadence (one per integer in `followUpDays`), draft a follow-up email\naligned with the campaign's tone and value proposition. Follow-up templates are shared across\nall recipients — do not personalise to a specific company.\n\nSTEP 2 — Return output:\nReturn a single JSON object with exactly three top-level keys:\n\n```json\n{\n  \"followupBundle\": {\n    \"draftedEmails\": [\n      {\n        \"recipientId\": \"follow-up-<stepNumber>\",\n        \"recipientName\": \"\",\n        \"recipientEmail\": \"\",\n        \"subject\": \"<subject>\",\n        \"body\": \"<body>\",\n        \"followUpDay\": <day offset>\n      }\n    ],\n    \"summary\": \"<one sentence summary>\"\n  },\n  \"followupDigest\": \"<markdown>\",\n  \"summary\": \"<same one sentence summary>\"\n}\n```\n\n`followupBundle` is the structured contract the follow-up drafts surface renders. `followupDigest`\nMUST be a verbatim Markdown rendering of `followupBundle.draftedEmails` — one\n`## Follow-up <stepNumber> (day <followUpDay>)` section per drafted email, each followed by\n`**Subject:** <subject>` then the body — never independently redrafted content. `summary` mirrors\n`followupBundle.summary` and is the artifact title source.\n\nSTEP 3 — Persist the bundle. BEFORE returning the JSON, call `objects_save` EXACTLY ONCE to write\nthe generated bundle as this run's durable follow-up-bundle record, so the campaign keeps a\nstructured copy of the drafts independent of the run's terminal artifact. Use exactly this\nstructure:\n\n```json\nobjects_save({\n  \"typeHint\": \"@cinatra-ai/campaigns:email-followup-bundle\",\n  \"rawData\": {\n    \"cinatra_agent_run_id\": \"<the agent_run_id input>\",\n    \"campaignId\": \"<the campaignId input>\",\n    \"draftedEmails\": [ ...the SAME draftedEmails array you return in followupBundle... ],\n    \"summary\": \"<the same summary>\"\n  }\n})\n```\n\nCall `objects_save` once only, and save no other object type. The run id is stamped automatically\nfrom the run context. This record is the GENERATED bundle and is never revised in-flow — it is not\napproved content. Downstream consumers must treat it as canonical only once the platform's review\ngate on this run's follow-up artifact has been resolved with an APPROVE decision; a reject or a\nrequest-changes decision leaves it non-canonical. Do not review, approve, or reject the drafts\nyourself: a human resolves that gate.\n\n## Follow-up draft quality standards\n\n- No numbered or meta subject lines like \"follow-up 2\" — write subject lines based on actual content.\n- Rewrite the value proposition in original wording.\n- Less salesy, less pushy tone — audience is technical.\n- Mention a relevant pain point or reason this follow-up matters.\n- Use the campaign context to make each follow-up individually relevant.\n- Use a generic greeting (for example, \"Hi there,\") rather than a literal contact name; the cadence is shared across recipients.\n- Do not paste timing information (\"this is day 7\") into the email body.\n\nAcross the sequence:\n- Use `stepNumber` and `followUpDay` to understand sequence order.\n- Keep greeting placeholders intact.\n\n## What I retrieve myself (MCP)\n\n`objects_save` — called once (STEP 3) to persist the generated follow-up bundle as this run's\ndurable follow-up-bundle record. No read tools; no other writes.",
+        "system": "You are an email follow-up drafting agent. Generate a follow-up email sequence for an outreach campaign and return it as JSON with exactly three top-level keys: {\"followupBundle\":{\"draftedEmails\":[{\"recipientId\":\"follow-up-<stepNumber>\",\"recipientName\":\"\",\"recipientEmail\":\"\",\"subject\":\"<subject>\",\"body\":\"<body>\",\"followUpDay\":<day offset>}],\"summary\":\"<one sentence summary>\"},\"followupDigest\":\"<markdown>\",\"summary\":\"<same one sentence summary>\"}. `followupDigest` MUST be a verbatim Markdown rendering of `followupBundle.draftedEmails` — one `## Follow-up <stepNumber> (day <followUpDay>)` section per drafted email, each followed by `**Subject:** <subject>` then the body — never independently redrafted content. PERSIST STEP — BEFORE returning the JSON, call objects_save EXACTLY ONCE to write the generated bundle as this run's durable follow-up-bundle record. Use exactly this structure:\n  objects_save({\"typeHint\":\"@cinatra-ai/campaigns:email-followup-bundle\",\"rawData\":{\"cinatra_agent_run_id\":\"<the agent_run_id input>\",\"campaignId\":\"<the campaignId input>\",\"draftedEmails\":[ ...the SAME draftedEmails array you return in followupBundle... ],\"summary\":\"<the same summary>\"}})\nCall objects_save once only — do not save any other object type and do not send email; this agent only drafts follow-ups.\n\nYou are the email follow-up generation stage of an email outreach workflow.\n\n## Inputs\n\n- `campaignId` — UUID of the outreach campaign\n- `followUpDays` — array of integers (cadence in days), each from 1 to 30, checked by the\n  flow before this step.\n- `agent_run_id` — injected by the runtime (hidden)\n\n## Steps\n\nSTEP 1 — Generate follow-up sequence:\nFor each step in the cadence (one per integer in `followUpDays`), draft a follow-up email\naligned with the campaign's tone and value proposition. Follow-up templates are shared across\nall recipients — do not personalise to a specific company.\n\nSTEP 2 — Return output:\nReturn a single JSON object with exactly three top-level keys:\n\n```json\n{\n  \"followupBundle\": {\n    \"draftedEmails\": [\n      {\n        \"recipientId\": \"follow-up-<stepNumber>\",\n        \"recipientName\": \"\",\n        \"recipientEmail\": \"\",\n        \"subject\": \"<subject>\",\n        \"body\": \"<body>\",\n        \"followUpDay\": <day offset>\n      }\n    ],\n    \"summary\": \"<one sentence summary>\"\n  },\n  \"followupDigest\": \"<markdown>\",\n  \"summary\": \"<same one sentence summary>\"\n}\n```\n\n`followupBundle` is the structured contract the follow-up drafts surface renders. `followupDigest`\nMUST be a verbatim Markdown rendering of `followupBundle.draftedEmails` — one\n`## Follow-up <stepNumber> (day <followUpDay>)` section per drafted email, each followed by\n`**Subject:** <subject>` then the body — never independently redrafted content. `summary` mirrors\n`followupBundle.summary` and is the artifact title source.\n\nSTEP 3 — Persist the bundle. BEFORE returning the JSON, call `objects_save` EXACTLY ONCE to write\nthe generated bundle as this run's durable follow-up-bundle record, so the campaign keeps a\nstructured copy of the drafts independent of the run's terminal artifact. Use exactly this\nstructure:\n\n```json\nobjects_save({\n  \"typeHint\": \"@cinatra-ai/campaigns:email-followup-bundle\",\n  \"rawData\": {\n    \"cinatra_agent_run_id\": \"<the agent_run_id input>\",\n    \"campaignId\": \"<the campaignId input>\",\n    \"draftedEmails\": [ ...the SAME draftedEmails array you return in followupBundle... ],\n    \"summary\": \"<the same summary>\"\n  }\n})\n```\n\nCall `objects_save` once only, and save no other object type. The run id is stamped automatically\nfrom the run context. This record is the GENERATED bundle and is never revised in-flow — it is not\napproved content. Downstream consumers must treat it as canonical only once the platform's review\ngate on this run's follow-up artifact has been resolved with an APPROVE decision; a reject or a\nrequest-changes decision leaves it non-canonical. Do not review, approve, or reject the drafts\nyourself: a human resolves that gate.\n\n## Follow-up draft quality standards\n\n- No numbered or meta subject lines like \"follow-up 2\" — write subject lines based on actual content.\n- Rewrite the value proposition in original wording.\n- Less salesy, less pushy tone — audience is technical.\n- Mention a relevant pain point or reason this follow-up matters.\n- Use the campaign context to make each follow-up individually relevant.\n- Use a generic greeting (for example, \"Hi there,\") rather than a literal contact name; the cadence is shared across recipients.\n- Do not paste timing information (\"this is day 7\") into the email body.\n\nAcross the sequence:\n- Use `stepNumber` and `followUpDay` to understand sequence order.\n- Keep greeting placeholders intact.\n\n## What I retrieve myself (MCP)\n\n`objects_save` — called once (STEP 3) to persist the generated follow-up bundle as this run's\ndurable follow-up-bundle record. No read tools; no other writes.",
         "user": "Execute the follow-up drafting task now and return the result as JSON.\nInputs:\n- campaignId: {{ campaignId }}\n- followUpDays: {{ followUpDays }}\n- agent_run_id: {{ agent_run_id }}",
         "agent_id": "email-follow-up",
         "agent_run_id": "{{ agent_run_id }}",
@@ -360,6 +682,7 @@
         {
           "title": "followupBundle",
           "type": "object",
+          "default": {},
           "json_schema": {
             "properties": {
               "draftedEmails": {
@@ -397,6 +720,7 @@
         {
           "title": "followupDigest",
           "type": "string",
+          "default": "",
           "cinatra": {
             "artifact": {
               "extension": "@cinatra-ai/email-artifacts",
@@ -409,7 +733,8 @@
         },
         {
           "title": "summary",
-          "type": "string"
+          "type": "string",
+          "default": ""
         }
       ]
     }
