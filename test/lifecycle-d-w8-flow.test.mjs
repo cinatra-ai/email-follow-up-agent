@@ -230,7 +230,7 @@ test("(8) every start input the runtime demands is one the start form asks for",
   assert.deepEqual(unasked, [], "the runtime demands an input the start form never asks for: " + unasked.join(", "));
   assert.ok(required.includes("followUpDays"), "the follow-up cadence is not asked for");
   assert.ok(!hidden.includes("followUpDays"), "the follow-up cadence is hidden from the start form");
-  assert.equal(meta.inputRenderers?.followUpDays, pkg.name + ":follow-up-cadence", "the cadence is no longer drawn by its own renderer");
+  assert.equal(Object.hasOwn(meta, "inputRenderers"), false, "the cadence is drawn by a screen of its own again");
   const field = start.inputs.find((i) => i.title === "followUpDays");
   assert.ok(field && !Object.hasOwn(field, "default"), "the start form's cadence is defaulted away");
   const flowLevel = oas.inputs.find((i) => i.title === "followUpDays");
