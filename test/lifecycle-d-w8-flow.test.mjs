@@ -236,3 +236,62 @@ test("(8) every start input the runtime demands is one the start form asks for",
   const flowLevel = oas.inputs.find((i) => i.title === "followUpDays");
   assert.ok(flowLevel && !Object.hasOwn(flowLevel, "default"), "the flow's cadence input is defaulted away");
 });
+
+// The step's tool offer (cinatra-ai/cinatra#6431). A model step that declares no tool list is offered
+// the whole toolbox at run time. Each model step declares exactly the tools it uses: an empty list
+// means the step is offered no tool at all, the skill tools included, so a step that reads a skill
+// names the skill kinds. The expected list of each model step is pinned in the table below, so a new
+// model step fails this test until its expectation is written down here. A prompt is free text and is
+// not parsed.
+const OFFER_EXPECTED = {
+  followup: ["objects_save"],
+};
+const OFFER_PKG = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+// The run's built-in tool kinds a list may name (STEP_BUILTIN_TOOL_TYPES in the application).
+const OFFER_BUILTIN_KINDS = ["shell", "container_skills", "web_search", "sandbox_execution"];
+// Tools the application registers itself: the package needs no connector and no consumes entry for them.
+const OFFER_CORE_TOOLS = ["objects_save"];
+// Every model step (an ApiNode that calls the model bridge), found at any depth.
+const offerModelSteps = (node, found = new Map()) => {
+  if (Array.isArray(node)) for (const x of node) offerModelSteps(x, found);
+  else if (node && typeof node === "object") {
+    if (node.component_type === "ApiNode" && typeof node.url === "string" && node.url.endsWith("/api/llm-bridge")) {
+      found.set(node.id, node);
+    }
+    for (const v of Object.values(node)) offerModelSteps(v, found);
+  }
+  return found;
+};
+
+test("every model step has a pinned expectation and declares exactly that list, in the form the run reads (red: a model step with no list or no expectation, a list that differs from the expectation, a duplicate, a blank, a name with a space or a capital, a tool the package is not entitled to)", () => {
+  const steps = offerModelSteps(oas);
+  assert.deepEqual([...steps.keys()].sort(), Object.keys(OFFER_EXPECTED).sort(), "every model step has an expected list, and every expected list a step");
+  const consumed = (OFFER_PKG.cinatra.consumes ?? []).map((c) => c.primitive);
+  for (const [id, step] of steps) {
+    const cinatra = step.metadata?.cinatra ?? {};
+    assert.ok(Object.hasOwn(cinatra, "tools"), `${id} declares metadata.cinatra.tools`);
+    const list = cinatra.tools;
+    assert.ok(Array.isArray(list), `${id}: the list is a list`);
+    for (const name of list) {
+      assert.equal(typeof name, "string", `${id}: an entry is text`);
+      assert.notEqual(name.trim(), "", `${id}: an entry is not blank`);
+      assert.ok(!/\s/.test(name), `${id}: ${name} holds no space`);
+      assert.equal(name, name.toLowerCase(), `${id}: ${name} is lower case`);
+      assert.ok(
+        OFFER_BUILTIN_KINDS.includes(name) || OFFER_CORE_TOOLS.includes(name) || consumed.includes(name),
+        `${id}: ${name} is neither a built-in kind, a tool of the application nor a primitive the package consumes`,
+      );
+    }
+    assert.equal(new Set(list).size, list.length, `${id}: no name twice`);
+    assert.deepEqual([...list].sort(), [...OFFER_EXPECTED[id]].sort(), `${id}: the list is the expected list`);
+  }
+});
+
+test("no model step reads a skill, attaches a toolbox or needs a connector for its tools", () => {
+  for (const [id, step] of offerModelSteps(oas)) {
+    assert.ok(!Object.hasOwn(step.metadata?.cinatra ?? {}, "toolboxes"), `${id}: no toolboxes`);
+    assert.ok(!Object.hasOwn(step.data ?? {}, "toolbox_ids"), `${id}: no toolbox_ids`);
+  }
+  assert.ok(!(OFFER_PKG.cinatra.dependencies ?? []).some((d) => d.kind === "skill" || d.kind === "connector"));
+  assert.deepEqual(OFFER_PKG.cinatra.consumes ?? [], [], "the tools are the application's own: nothing to consume");
+});

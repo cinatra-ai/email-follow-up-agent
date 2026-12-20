@@ -652,7 +652,10 @@
       "metadata": {
         "cinatra": {
           "riskClass": "draft_create",
-          "requiresApproval": false
+          "requiresApproval": false,
+          "tools": [
+            "objects_save"
+          ]
         }
       }
     },
