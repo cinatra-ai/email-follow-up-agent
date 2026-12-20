@@ -236,3 +236,76 @@ test("(8) every start input the runtime demands is one the start form asks for",
   const flowLevel = oas.inputs.find((i) => i.title === "followUpDays");
   assert.ok(flowLevel && !Object.hasOwn(flowLevel, "default"), "the flow's cadence input is defaulted away");
 });
+
+// The step's tool offer (cinatra-ai/cinatra#6431). A model step that declares no tool list is offered
+// the whole toolbox at run time. Each model step declares exactly the tools it uses: an empty list
+// means the step is offered no tool at all, the skill tools included, so a step that reads a skill
+// names the skill kinds. The tools of this flow are tools the application registers itself, so the
+// manifest consumes none of them and depends on no connector for them.
+const OFFER_STEPS = ["followup"];
+const OFFER_PKG = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const OFFER_SKILL_KINDS = ["shell", "container_skills"];
+const OFFER_TEMPLATE = /\{\{[\s\S]*?\}\}|\{#[\s\S]*?#\}/g;
+// A tool the text calls: written as a call, name(...), or as an order, "call name".
+const OFFER_CALL = /\b([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\(|\b[Cc]alls?\s+`?([a-z][a-z0-9]*(?:_[a-z0-9]+)+)/g;
+const offerStrings = (v, out = []) => {
+  if (typeof v === "string") out.push(v);
+  else if (Array.isArray(v)) for (const x of v) offerStrings(x, out);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) offerStrings(x, out);
+  return out;
+};
+// Every model step (an ApiNode that calls the model bridge), found at any depth.
+const offerModelSteps = (node, found = new Map()) => {
+  if (Array.isArray(node)) for (const x of node) offerModelSteps(x, found);
+  else if (node && typeof node === "object") {
+    if (node.component_type === "ApiNode" && typeof node.url === "string" && node.url.endsWith("/api/llm-bridge")) {
+      found.set(node.id, node);
+    }
+    for (const v of Object.values(node)) offerModelSteps(v, found);
+  }
+  return found;
+};
+// The tools a step's call names: functions its text calls (template slots left out) and the toolboxes it attaches.
+const offerToolsNamed = (step) => {
+  const names = new Set();
+  for (const raw of offerStrings(step.data ?? {})) {
+    for (const m of raw.replace(OFFER_TEMPLATE, " ").matchAll(OFFER_CALL)) names.add(m[1] ?? m[2]);
+  }
+  for (const id of step.data?.toolbox_ids ?? []) names.add(id);
+  if (typeof step.data?.tool === "string") names.add(step.data.tool);
+  return [...names];
+};
+const offerReadsASkill = (OFFER_PKG.cinatra.dependencies ?? []).some((d) => d.kind === "skill");
+
+test("every model step declares the tools it may use, in the form the run reads, and the list is exactly the tools it uses (red: a model step with no list, a list that holds a tool the step does not use or misses one it uses or the skill kinds, a duplicate, a blank, a name with a space or a capital)", () => {
+  const steps = offerModelSteps(oas);
+  assert.deepEqual([...steps.keys()].sort(), OFFER_STEPS);
+  for (const [id, step] of steps) {
+    const cinatra = step.metadata?.cinatra ?? {};
+    assert.ok(Object.hasOwn(cinatra, "tools"), `${id} declares metadata.cinatra.tools`);
+    const list = cinatra.tools;
+    assert.ok(Array.isArray(list), `${id}: the list is a list`);
+    for (const name of list) {
+      assert.equal(typeof name, "string", `${id}: an entry is text`);
+      assert.notEqual(name.trim(), "", `${id}: an entry is not blank`);
+      assert.ok(!/\s/.test(name), `${id}: ${name} holds no space`);
+      assert.equal(name, name.toLowerCase(), `${id}: ${name} is lower case`);
+    }
+    assert.equal(new Set(list).size, list.length, `${id}: no name twice`);
+    const wanted = [...offerToolsNamed(step), ...(offerReadsASkill ? OFFER_SKILL_KINDS : [])];
+    assert.deepEqual([...list].sort(), [...new Set(wanted)].sort(), `${id}: the list is exactly the tools it uses`);
+  }
+});
+
+test("the followup step is offered exactly the one tool it calls, objects_save: no skill, no toolbox, no connector tool", () => {
+  const step = offerModelSteps(oas).get("followup");
+  assert.deepEqual(step.metadata.cinatra.tools, ["objects_save"]);
+  assert.ok(!Object.hasOwn(step.metadata.cinatra, "toolboxes"));
+  assert.ok(!Object.hasOwn(step.data, "toolbox_ids"));
+  assert.equal(offerReadsASkill, false);
+  assert.deepEqual(OFFER_PKG.cinatra.consumes ?? [], [], "the tools are the application's own: nothing to consume");
+  assert.ok(
+    !(OFFER_PKG.cinatra.dependencies ?? []).some((d) => d.kind === "connector"),
+    "the package depends on no connector for them",
+  );
+});
