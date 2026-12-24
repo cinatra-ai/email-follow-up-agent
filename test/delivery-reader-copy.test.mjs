@@ -49,7 +49,7 @@ test("the fixture is the delivery agent's flow at version 0.1.9, byte for byte",
   assert.equal(edge.versionConstraint.range, "^0.1.9");
 });
 
-test("every copied step equals the source's step, but for what the end hands on", () => {
+test("every copied step equals the source's step, but for what the end hands on and the key about publishing", () => {
   assert.ok(Object.keys(copy.$referenced_components).every((id) => id.startsWith(PREFIX)));
   for (const [id, step] of Object.entries(copied)) {
     if (id === "end") {
@@ -57,13 +57,21 @@ test("every copied step equals the source's step, but for what the end hands on"
       const { outputs: sold, ...own } = steps.end;
       assert.deepEqual(rest, own);
       assert.deepEqual(outputs.map((o) => o.title), ["recipients", "emailBodies", "callToAction", "listRef", "contents"]);
-    } else assert.deepEqual(step, steps[id], id);
+    } else {
+      // Core admits no declaration about publishing in this agent, also not `false`.
+      const own = structuredClone(steps[id]);
+      if (id === "resolve_send") {
+        assert.equal(own.metadata.cinatra.publishes, false);
+        delete own.metadata.cinatra.publishes;
+      }
+      assert.deepEqual(step, own, id);
+    }
   }
 });
 
 test("the copy names every difference it has, each with its reason, and no other", () => {
   assert.deepEqual([...leftOut].sort(), Object.keys(steps).filter((id) => isStep(id) && !Object.hasOwn(copied, id)).sort());
-  assert.deepEqual(record.embeddedDifferences.filter((d) => d.path !== "").map((d) => [d.step, d.path]), [["end", "/outputs"]]);
+  assert.deepEqual(record.embeddedDifferences.filter((d) => d.path !== "").map((d) => [d.step, d.path]), [["resolve_send", "/metadata/cinatra/publishes"], ["end", "/outputs"]]);
   assert.ok(record.embeddedDifferences.every((d) => typeof d.reason === "string" && d.reason.trim() !== ""));
   assert.ok(leftOut.includes("send"), "the copy sends");
   assert.ok(leftOut.every((id) => /^(sender_|file_|read_file_list$|send$|read_items_used$|delivery_summary$)/.test(id)), leftOut.join(", "));
@@ -83,4 +91,15 @@ test("the copied steps are wired as in the source, from the first check to the e
   ].sort());
   assert.deepEqual(own.inputs, source.inputs);
   assert.deepEqual(own.outputs, copied.end.outputs);
+});
+
+test("no step of the flow declares anything about publishing: core alone decides which write a person confirms", () => {
+  const declaring = [];
+  const walk = (value, path) => {
+    if (value === null || typeof value !== "object") return;
+    if (Object.hasOwn(value.metadata?.cinatra ?? {}, "publishes") || Object.hasOwn(value.metadata?.cinatra ?? {}, "publishRows")) declaring.push(path);
+    for (const [key, child] of Object.entries(value)) walk(child, `${path}/${key}`);
+  };
+  walk(oas, "");
+  assert.deepEqual(declaring, []);
 });
