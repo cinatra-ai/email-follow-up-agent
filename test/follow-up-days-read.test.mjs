@@ -14,8 +14,9 @@
 // numbers keep working, and it cannot read a union of item types at all. The
 // flow runtime, as the application mounts a flow, does not carry the item type
 // (it reads the items as any value), so the text lines of the start form start
-// the flow as well and the step below reads them. There is no maximum length
-// and a day entered twice stays, as on the former screen. The jq programs are
+// the flow as well and the step below reads them. There is no maximum length of
+// the list; a day entered twice counts once, and the days are handed on in
+// ascending order (cinatra-ai/cinatra#6837). The jq programs are
 // run with the jq command line tool, as the runtime's extract step runs them:
 // an output whose program answers null or fails keeps its declared default.
 
@@ -95,7 +96,7 @@ function run(followUpDays) {
   const out = readDays(followUpDays);
   const branch = branchOf(refs.cadence_branch, out.verdict);
   return branch === "ok"
-    ? { branch, next: "followup", days: out.days }
+    ? { branch, next: "first_mails_named_wrap", days: out.days }
     : { branch, next: "cadence_refuse", sentence: out.sentence };
 }
 
@@ -152,23 +153,24 @@ test("no step names a screen binding", () => {
 // ---- numbers and text lines are read the same way ----
 
 test("numbers pass unchanged", () => {
-  assert.deepEqual(run([3, 7, 14]), { branch: "ok", next: "followup", days: [3, 7, 14] });
+  assert.deepEqual(run([3, 7, 14]), { branch: "ok", next: "first_mails_named_wrap", days: [3, 7, 14] });
   assert.deepEqual(run([1]).days, [1]);
   assert.deepEqual(run([30]).days, [30]);
-  assert.deepEqual(run([14, 3, 7]).days, [14, 3, 7], "the order the caller gave is kept");
+  assert.deepEqual(run([14, 3, 7]).days, [3, 7, 14], "the days are in ascending order");
   assert.deepEqual(readDaysText("[3.0, 7]").days, [3, 7], "a whole number written with a fraction part of zero is a whole number");
 });
 
 test("text lines become the same numbers", () => {
-  assert.deepEqual(run(["3", "7", "14"]), { branch: "ok", next: "followup", days: [3, 7, 14] });
+  assert.deepEqual(run(["3", "7", "14"]), { branch: "ok", next: "first_mails_named_wrap", days: [3, 7, 14] });
   assert.deepEqual(run([" 7 ", "\t14" + NBSP]).days, [7, 14], "surrounding blanks are cut");
-  assert.deepEqual(run(["007", "30", "1"]).days, [7, 30, 1], "leading zeros are digits");
+  assert.deepEqual(run(["007", "30", "1"]).days, [1, 7, 30], "leading zeros are digits");
   assert.deepEqual(run([3, "7", 14]).days, [3, 7, 14], "a list may mix both forms");
 });
 
-test("blank lines are dropped, a day entered twice stays and the order is kept", () => {
+test("blank lines are dropped, a day entered twice counts once and the days are in ascending order", () => {
   assert.deepEqual(run(["", "3", "   ", "7", ""]).days, [3, 7]);
-  assert.deepEqual(run(["7", "3", "3"]).days, [7, 3, 3]);
+  assert.deepEqual(run(["7", "3", "3"]).days, [3, 7]);
+  assert.deepEqual(run(["7", 7, "07"]).days, [7], "the same day in another form is the same day");
 });
 
 test("numbers and the same numbers as text hand on exactly the same list", () => {
@@ -185,10 +187,11 @@ test("numbers and the same numbers as text hand on exactly the same list", () =>
   assert.match(prompt(fromLines), /- followUpDays: \[3, 7, 14\]\n/);
 });
 
-test("the list has no maximum length, as on the former screen", () => {
+test("the list has no maximum length", () => {
   const many = Array.from({ length: 40 }, (_, i) => (i % 30) + 1);
-  assert.deepEqual(run(many).days, many);
-  assert.deepEqual(run(many.map(String)).days, many);
+  const each = Array.from({ length: 30 }, (_, i) => i + 1);
+  assert.deepEqual(run(many).days, each);
+  assert.deepEqual(run(many.map(String)).days, each);
 });
 
 // ---- each refusal ends the run with its sentence ----
@@ -271,7 +274,7 @@ test("a refusal ends the run before any draft is made", () => {
   assert.deepEqual(nextOf("start"), ["cadence_wrap"]);
   assert.deepEqual(nextOf("cadence_wrap"), ["cadence_days"]);
   assert.deepEqual(nextOf("cadence_days"), ["cadence_branch"]);
-  assert.deepEqual(nextOf("cadence_branch", "ok"), ["followup"]);
+  assert.deepEqual(nextOf("cadence_branch", "ok"), ["first_mails_named_wrap"]);
   assert.deepEqual(nextOf("cadence_branch", "default"), ["cadence_refuse"]);
   assert.deepEqual(nextOf("cadence_refuse"), ["cadence_refused"]);
   assert.deepEqual(nextOf("cadence_refused"), ["end"]);
@@ -284,8 +287,9 @@ test("a refusal ends the run before any draft is made", () => {
   };
   walk("cadence_refuse");
   assert.equal(seen.has("followup"), false, "the refusal leads on to the drafting step");
-  // And no other road reaches the drafting step.
-  assert.deepEqual(controlEdges.filter((e) => e.to === "followup").map((e) => `${e.from}:${e.branch}`), ["cadence_branch:ok"]);
+  // And only the checked plan of the mails leads to the drafting step.
+  assert.deepEqual(controlEdges.filter((e) => e.to === "followup").map((e) => `${e.from}:${e.branch}`), ["plan_branch:ok"]);
+  assert.deepEqual(controlEdges.filter((e) => e.to === "first_mails_named_wrap").map((e) => `${e.from}:${e.branch}`), ["cadence_branch:ok"]);
 });
 
 test("the refusal fails the run with the sentence of the check", () => {
@@ -304,12 +308,14 @@ test("the refusal fails the run with the sentence of the check", () => {
 
 test("every step that reads the days gets whole numbers, and only from the check", () => {
   const readers = Object.entries(refs)
-    .filter(([id, node]) => id !== "start" && JSON.stringify(node).includes("followUpDays"))
+    .filter(([id, node]) => id !== "start" && (node.inputs ?? []).some((i) => i.title === "followUpDays"))
     .map(([id]) => id)
     .sort();
-  assert.deepEqual(readers, ["cadence_days", "cadence_wrap", "followup"]);
+  assert.deepEqual(readers, ["cadence_wrap", "followup", "mails_wrap", "plan_wrap"]);
   assert.deepEqual(sourcesInto("cadence_wrap", "followUpDays"), ["start.followUpDays"]);
-  assert.deepEqual(sourcesInto("followup", "followUpDays"), ["cadence_days.days"]);
+  for (const id of ["plan_wrap", "followup", "mails_wrap"]) {
+    assert.deepEqual(sourcesInto(id, "followUpDays"), ["cadence_days.days"]);
+  }
   assert.deepEqual(
     dataEdges.filter((e) => e.from === "start" && e.output === "followUpDays").map((e) => e.to),
     ["cadence_wrap"],

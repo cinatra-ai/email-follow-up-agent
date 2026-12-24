@@ -1,26 +1,29 @@
 # Email Follow-up Agent
 
-Draft a follow-up sequence for recipients who did not reply to the initial outreach. The agent writes one email per cadence step and hands the drafted bundle to the platform, which opens a review gate on the produced follow-up artifact so a human approves or rejects it before it is used downstream.
+Write the follow-up mails of an email outreach campaign: one mail for each recipient of the first mails and each follow-up day. The run waits while a person reviews each mail, and then hands on the reviewed mails. It sends nothing.
 
-**Purpose.** Given a campaign identifier and a list of day offsets (for example `[3, 7, 14]`), the agent produces a follow-up email for each offset. Each email preserves the campaign's tone and value proposition while varying the wording and angle.
+**Configuration.** The start form asks for the campaign and the follow-up days (whole numbers from 1 to 30, one per line; a day entered twice counts once). The agent that starts the follow-ups hands in the saved recipient list, the saved and the released first mails, the record of which were handed to the mail connector, and the call to action. No credential setup is needed.
 
-**Configuration.** The agent receives `campaignId` and `followUpDays` from the platform when triggered from a campaign context. No manual credential setup is required; `agent_run_id` is injected automatically by the runtime.
+**Usage.** Follow-ups are started for a campaign whose first mails have gone out. A run without first mails ends with a sentence that says so. Each mail continues from the first mail its recipient received, carries the call to action, and arrives as a separate mail.
 
-**Usage.** Launch the agent from your campaign context, supply the cadence (day offsets from the initial send), and confirm. The agent drafts the full sequence and produces it as a follow-up artifact; the platform's review step is where you read the drafts and approve or reject them.
+**Limit.** One campaign can have at most 50 follow-up mails, for example 25 recipients on 2 days or 16 on 3. More are refused before any mail is written.
 
-**Review.** The agent ships no review code of its own. Core intercepts the artifact lifecycle: when this run produces the follow-up artifact, the platform opens the review gate on the run per policy, renders the drafts with the artifact's own renderer, and records the approve / request-changes / reject decision. The follow-up drafts are a local artifact with no external effect of their own, so the decision is the record that governs whether they are used downstream — the send itself is a separate agent whose own external effect is gated at that point.
+**Review.** The application opens its own review of each mail while the run waits. With several mails the run gets the answer of the last review only: when that is a decline, or an approval of a mail that was written again, the run hands nothing on. A mail declined earlier in the same review is not seen by this agent.
 
-**Failure modes.** If the LLM call fails or required inputs are missing, the agent surfaces an error in the run log. No emails are sent, and no artifact is produced, so no review gate opens. Correct the campaign data and re-run.
+**Result.** One bundle for each follow-up day, in the form the delivery agent reads: the mails, the filed revision of each, the recipient list and the call to action.
+
+**Failure modes.** A run ends with one sentence that names the reason when a mail is missing or there twice, names somebody who was not handed in, lacks the call to action, or repeats the text of another mail. This happens before the review.
 
 ## Works with
 
-- Cinatra campaigns (outreach context and cadence configuration)
-- Cinatra email artifacts (the follow-up body artifact type and its renderer)
+- The email outreach agent (the first mails and their recipients)
+- The email delivery agent (the form of the bundle of one day)
+- Cinatra email artifacts (the kind each mail is filed as)
 
 ## Capabilities
 
-- Draft a multi-step follow-up sequence for an outreach campaign
-- Space each follow-up by a configurable day offset from the initial send
-- Keep tone and value proposition consistent with the original outreach
-- Persist the drafted bundle as a durable campaign record
-- Produce the follow-up digest as a reviewable artifact for the platform review gate
+- Write one follow-up mail for each recipient and each follow-up day
+- Continue from the first mail each person received
+- Check that the set of mails is complete before the review
+- Wait for the review of each mail
+- Hand on one bundle for each follow-up day

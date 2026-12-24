@@ -2,11 +2,10 @@
 //
 // The runtime asks the model for exactly the shape this agent declares: an
 // object level with no declared members is sent CLOSED and EMPTY, so an answer
-// carries nothing inside it. `followupBundle` is the structured contract the
-// follow-up drafts surface renders and the same shape the node's own system
-// prompt spells out, so its members are declared here and pinned by this test —
-// at the flow outputs, at the bridge node's outputs and at the end node's
-// outputs, which all carry the same edge-sourced value.
+// carries nothing inside it. The drafting step returns the reference of the
+// saved mails; the bundles the run hands on, one for each follow-up day, declare
+// their members at the flow outputs, at the step that builds them and at the
+// end node, which all carry the same value.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -18,14 +17,17 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const oas = JSON.parse(readFileSync(join(root, "cinatra/oas.json"), "utf8"));
 const components = oas.$referenced_components ?? {};
 
-const DRAFTED_EMAIL_MEMBERS = {
+const DRAFT_MEMBERS = {
   recipientId: "string",
+  contactId: "string",
   recipientName: "string",
   recipientEmail: "string",
+  recipientCompany: "string",
   subject: "string",
   body: "string",
   followUpDay: "integer",
 };
+const typesOf = (members) => Object.fromEntries(Object.entries(members ?? {}).map(([name, m]) => [name, m.type]));
 
 /** The member map a declaration carries, in either agentspec spelling. */
 function declaredMembers(node) {
@@ -51,38 +53,29 @@ function outputNamed(outputs, title) {
   return found;
 }
 
-/** Every place the followupBundle value is declared. */
-const declarations = [
-  ["flow outputs", outputNamed(oas.outputs, "followupBundle")],
-  ["followup node outputs", outputNamed(components.followup?.outputs, "followupBundle")],
-  ["end node outputs", outputNamed(components.end?.outputs, "followupBundle")],
-];
+test("the drafting step returns an object with the reference of the saved mails, as text", () => {
+  assert.deepEqual(components.followup.outputs, [{ title: "followupBundleRef", type: "string" }]);
+});
 
-for (const [where, bundle] of declarations) {
-  test(`${where}: followupBundle declares its members`, () => {
-    assert.equal(bundle.type, "object");
-    const members = declaredMembers(bundle);
-    assert.ok(members, `followupBundle declares no members at the ${where}`);
-    assert.deepEqual(Object.keys(members).sort(), ["draftedEmails", "summary"]);
-    assert.equal(members.summary?.type, "string");
-  });
-
-  test(`${where}: followupBundle.draftedEmails declares its item members`, () => {
-    const drafted = declaredMembers(bundle)?.draftedEmails;
-    assert.ok(drafted, `no draftedEmails member at the ${where}`);
-    assert.equal(drafted.type, "array");
-    const items = declaredItems(drafted);
-    assert.ok(items && typeof items === "object", "draftedEmails declares no items");
-    assert.equal(items.type, "object");
-    const itemMembers = declaredMembers(items);
-    assert.ok(itemMembers, "draftedEmails items declare no members");
-    assert.deepEqual(
-      Object.keys(itemMembers).sort(),
-      Object.keys(DRAFTED_EMAIL_MEMBERS).sort(),
-    );
-    for (const [name, type] of Object.entries(DRAFTED_EMAIL_MEMBERS)) {
-      assert.equal(itemMembers[name]?.type, type, `draftedEmails item member ${name}`);
-    }
+for (const [where, outputs] of [
+  ["flow outputs", oas.outputs],
+  ["hand_on node outputs", components.hand_on?.outputs],
+  ["end node outputs", components.end?.outputs],
+]) {
+  test(`${where}: followUpBundles declares the members of a bundle, its mails and their revisions`, () => {
+    const bundles = outputNamed(outputs, "followUpBundles");
+    assert.equal(bundles.type, "array");
+    const bundle = declaredMembers(declaredItems(bundles));
+    assert.deepEqual(typesOf(bundle), {
+      followUpDay: "integer", campaignId: "string", confirmedRecipientsRef: "string", callToAction: "string",
+      draftBundle: "object", emailBodies: "array",
+    });
+    const saved = declaredMembers(bundle.draftBundle);
+    assert.deepEqual(typesOf(saved), { type: "string", data: "object" });
+    assert.deepEqual(typesOf(declaredMembers(declaredItems(declaredMembers(saved.data).drafts))), DRAFT_MEMBERS);
+    assert.deepEqual(typesOf(declaredMembers(declaredItems(bundle.emailBodies))), {
+      artifactId: "string", representationRevisionId: "string", contactId: "string",
+    });
   });
 }
 
