@@ -5,7 +5,7 @@
   "files": [
     "cinatra"
   ],
-  "description": "Writes one follow-up mail for each recipient of an outreach campaign and each follow-up day. The person reviews each mail in a step of the run, and the run waits for that review. The agent sends nothing. This version ends every run before it writes: the step that reads the first mails comes with the next version.",
+  "description": "Writes one follow-up mail for each recipient of an outreach campaign and each follow-up day. The person reviews each mail in a step of the run, and the run waits for that review. The agent sends nothing.",
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs"
