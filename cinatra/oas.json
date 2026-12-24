@@ -2682,7 +2682,6 @@
         "cinatra": {
           "riskClass": "write",
           "requiresApproval": false,
-          "publishes": false,
           "description": "The host files the text of each follow-up mail as its own mail text, titled by its subject, in the order of the mails, and answers for each the artifact revision with the contact, name, address, subject and day of the same mail. The revisions are what the review shows. Filing inside Cinatra is no external write."
         }
       }
@@ -3280,7 +3279,6 @@
       "metadata": {
         "cinatra": {
           "packageName": "@cinatra-ai/email-delivery-agent",
-          "publishes": false,
           "description": "Runs the delivery agent's own steps that read the first mails: the recipient list, the saved bundle and the released text of each mail, with every check and limit the delivery agent has before a send. The copy ends before the send. A refusal of one of its checks ends the run with its sentence."
         }
       }
@@ -3434,6 +3432,11 @@
               "step": "delivery_summary",
               "path": "",
               "reason": "The follow-up agent sends nothing: the copy ends where the first mails have been read and checked, before the send."
+            },
+            {
+              "step": "resolve_send",
+              "path": "/metadata/cinatra/publishes",
+              "reason": "The follow-up agent has no step that publishes, so it declares nothing about publishing."
             },
             {
               "step": "end",
@@ -5372,8 +5375,7 @@
               "riskClass": "read_only",
               "requiresApproval": false,
               "description": "The agent reads the approved draft bundle and the confirmed recipient list, the two references of the run, and resolves them into what the send mails: the recipients (the address of each draft as the send chooses it) and the approved bodies (the body revision the run hands in for each mailed draft, joined to that draft by its contact or, when the bodies name no contact, by its position in the bundle, compared with the body of that draft, with the draft's contact and the address and subject of that draft, the same ones the Recipients line of that draft shows). The send step takes the recipients and the bodies from this step only, so the publish card, and the decision a person releases there, hold what the send mails. It also hands on the call to action the card's Call to action row shows, and only one that the text of every mailed body carries, so the card never shows a call to action the send does not mail. A body that cannot be joined to exactly one draft or is not the body of its draft, a mailed draft without a body, a contact or a subject (SUBJECT_MISSING), one contact or one artifact named twice, more than 50 bodies, drafts or confirmed recipients (TOO_MANY_BODIES, TOO_MANY_DRAFTS, TOO_MANY_RECIPIENTS, counted before anything is read), a bundle with nothing to mail, a run without a call to action (CALL_TO_ACTION_MISSING) or a mailed body without it (CALL_TO_ACTION_NOT_IN_EMAIL) ends the run before the card. The read happens in generic steps: objects_read for the list and the bundle, the host's batch artifact_content_read for the body of each mailed draft and no other body, jq checks in between, and run_refuse for a refusal; this step compares each body read with its draft (trailing white space aside) and checks the call to action, then answers ok with the three values, or the sentence the run fails with. Nothing is written.",
-              "packageName": "@cinatra-ai/email-delivery-agent",
-              "publishes": false
+              "packageName": "@cinatra-ai/email-delivery-agent"
             }
           },
           "inputs": [
