@@ -8,7 +8,7 @@ Write the follow-up mails of an email outreach campaign: one mail for each recip
 
 **Mails.** Each mail continues from the first mail its recipient received, carries the call to action, and arrives as a separate mail.
 
-**Review.** The application opens its own review of each mail while the run waits. With several mails the run gets the answer of the last review only: when that is a decline, or an approval of a mail that was written again, the run hands nothing on. A mail declined or written again earlier in the same review is not seen by this agent and stays in the bundle; the application's publish check refuses a send in the same run after a decline.
+**Review.** The application opens its own review of each mail while the run waits, and answers the run once. The run hands mails on only when that answer approves the filed revision of every mail and carries no typed words. After a person's review it names one mail only, whatever was decided on the others, the last one included: a run with more than one mail then ends with one sentence and hands nothing on. A waived review names every mail, and all are handed on. When a policy takes a mail out of the review, the run hands nothing on.
 
 **Result.** One bundle for each follow-up day, in the form the delivery agent reads: the mails, the filed revision of each, the recipient list and the call to action.
 

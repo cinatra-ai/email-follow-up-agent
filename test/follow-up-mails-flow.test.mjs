@@ -163,18 +163,34 @@ const written = (inputs) => inputs.recipients.flatMap((r) => inputs.followUpDays
   subject: `About day ${day} for ${r.name}`, body: `Hello ${r.name},\n\nmore after "${r.firstSubject}" (${day}).\n\n${CTA}`, followUpDay: day,
 })));
 
-const approve = (targets) => JSON.stringify({ approved: true, review: { envelopeVersion: 1, decision: "approved", reviewTaskId: "t", comment: null, targets } });
+// The answers core main hands a resumed review. A person's Continue: the approve envelope of
+// src/lib/artifacts/artifact-review-rejection.ts, whose targets are the ONE mail of the decided
+// review. A waived review: the envelope of packages/agents/src/execution.ts, which names every mail.
+// There is no answer for a decline.
+const envelope = (decision, targets, comment = null) => JSON.stringify({ approved: true, review: { envelopeVersion: 1, decision, reviewTaskId: "t", comment, targets } });
+const approve = (targets, comment) => envelope("approved", targets, comment);
+const waive = (targets) => envelope("waived", targets);
 
-const reject = (targets) => JSON.stringify({ review: { envelopeVersion: 1, decision: "rejected", reviewTaskId: "t", comment: null, targets } });
+/**
+ * The answer of the reviews of several mails, one after the other. `steps` says for each mail what the
+ * person does: "continue", or "change" for a typed change request. Core resumes the run once, when
+ * all are decided, with the newest approval; a change request on a mail after the first writes no
+ * answer of its own and nothing is written again, so the approval of an earlier mail is carried
+ * (carryDeclaredReviewDecision in packages/agents/src/lifecycle-repair-store.ts).
+ */
+const reviewed = (steps) => (targets) => {
+  assert.equal(steps.length, targets.length);
+  assert.equal(steps[0], "continue", "a change request on the first mail leaves its review open");
+  return approve([targets[steps.lastIndexOf("continue")]]);
+};
 
 /**
  * One run from the drafting step on. `change` alters the saved mails, `record` the saved record around
- * them, `filing` the answer of the filing. The reviewer decides on each review
- * target on its own (`decide`: true approves it), and the run gets the answer of
- * the last decision, as the application hands it on; `answer` replaces that text.
+ * them, `filing` the answer of the filing. The review is waived, the one
+ * answer that approves several mails, unless `answer` gives the review's answer.
  */
-function run(c, { change = (mails) => mails, record = (data) => data, filing = (a) => a, decide = () => true, answer } = {}) {
-  const log = { modelCalls: [], filed: [], reviews: [], approved: [], sentence: null };
+function run(c, { change = (mails) => mails, record = (data) => data, filing = (a) => a, answer = waive } = {}) {
+  const log = { modelCalls: [], filed: [], reviews: [], sentence: null };
   let saved;
   const host = (tool, input) => {
     if (tool === "run_refuse") {
@@ -205,14 +221,7 @@ function run(c, { change = (mails) => mails, record = (data) => data, filing = (
   const review = (node, inputs) => {
     log.reviews.push({ node, inputs });
     const targets = JSON.parse(inputs.reviewTargets);
-    if (answer) return answer(targets);
-    let last = "";
-    targets.forEach((target, i) => {
-      const yes = decide(target, i);
-      if (yes) log.approved.push(target);
-      last = (yes ? approve : reject)([target]);
-    });
-    return last;
+    return answer(targets);
   };
   try {
     const r = trace(oas, { from: "followup", stops: ["end"], given: c, host, model, review });
@@ -400,7 +409,7 @@ test("the run waits at the application's review of all filed mails, and no road 
 test("only an approval of the revisions this run filed hands anything on", () => {
   const target = (artifactId, representationRevisionId) => [{ artifactId, representationRevisionId }];
   const cases = [
-    ["a rejection", (t) => reject(t.slice(-1)), /was not approved/],
+    ["an answer that is no approval", (t) => JSON.stringify({ review: JSON.parse(approve(t)).review }), /was not approved/],
     ["no answer", () => "", /was not approved/],
     ["a plain word", () => "yes", /was not approved/],
     ["approved without a review", () => JSON.stringify({ approved: true }), /was not approved/],
@@ -416,22 +425,48 @@ test("only an approval of the revisions this run filed hands anything on", () =>
   }
 });
 
-test("the handed-on revisions are exactly the ones the reviewer approved, one decision for each mail", () => {
-  const r = run(campaign());
-  assert.equal(r.approved.length, 6);
-  const handedOn = r.outputs.followUpBundles.flatMap((b) => b.emailBodies.map(({ artifactId, representationRevisionId }) => ({ artifactId, representationRevisionId })));
-  assert.deepEqual(handedOn, r.approved);
-  const declined = run(campaign(), { decide: (_, i) => i !== 5 });
-  assert.equal(declined.outputs, null, "the last mail was declined and the run handed something on");
-  assert.match(declined.sentence, /was not approved/);
+const ONE = () => campaign(PEOPLE.slice(0, 1), [3]);
+const TWO = () => campaign(PEOPLE.slice(0, 2), [3]);
+const handedOn = (r) => r.outputs.followUpBundles.flatMap((b) => b.emailBodies.map(({ artifactId, representationRevisionId }) => ({ artifactId, representationRevisionId })));
+function nothingHandedOn(r, words, what) {
+  assert.equal(r.outputs, null, `${what}: the run handed something on`);
+  plain(r.sentence);
+  assert.match(r.sentence, words, what);
+}
+
+test("one mail that a person approved is handed on, at the approved revision", () => {
+  const r = run(ONE(), { answer: reviewed(["continue"]) });
+  assert.equal(r.sentence, null);
+  assert.deepEqual(handedOn(r), [{ artifactId: "mail-1", representationRevisionId: "rev-1" }]);
 });
 
-test("stated limit: a mail declined before a later approval is still handed on, because the run gets the last review's answer only", () => {
-  const r = run(campaign(), { decide: (_, i) => i !== 0 });
-  assert.equal(r.approved.some((x) => x.artifactId === "mail-1"), false, "the first mail was declined");
-  const handedOn = r.outputs.followUpBundles.flatMap((b) => b.emailBodies.map((x) => x.artifactId));
-  assert.equal(handedOn.length, 6);
-  assert.ok(handedOn.includes("mail-1"), "the limit is gone: hand on only what was approved, and drop this case and the note in the README");
+test("a change asked for on the second of two mails: the answer approves the first mail only, and the run refuses", () => {
+  nothingHandedOn(run(TWO(), { answer: reviewed(["continue", "change"]) }), /approval of 1 of 2 follow-up mails only/, "a change on mail 2");
+});
+
+test("several mails reviewed by a person are refused: the answer never proves more than one of them", () => {
+  for (const steps of [["continue", "continue"], ["continue", "change", "continue"], ["continue", "continue", "change"]]) {
+    const r = run(campaign(PEOPLE.slice(0, steps.length), [3]), { answer: reviewed(steps) });
+    nothingHandedOn(r, new RegExp(`approval of 1 of ${steps.length} follow-up mails only`), steps.join(", "));
+  }
+});
+
+test("an approval with typed words is refused, also for one mail: the run cannot tell a remark from a change request", () => {
+  nothingHandedOn(run(ONE(), { answer: (t) => approve(t, "make this shorter") }), /came with typed words/, "a note");
+  nothingHandedOn(run(TWO(), { answer: (t) => approve(t, "make this shorter") }), /came with typed words/, "a note on all");
+  for (const blank of ["", " \n "]) assert.equal(run(ONE(), { answer: (t) => approve(t, blank) }).sentence, null, "a blank note is no words");
+});
+
+test("a waived review, and one approval that names every mail, hand on exactly the filed revisions", () => {
+  for (const answer of [waive, (t) => approve(t)]) {
+    const r = run(campaign(), { answer });
+    assert.deepEqual(handedOn(r), [1, 2, 3, 4, 5, 6].map((n) => ({ artifactId: `mail-${n}`, representationRevisionId: `rev-${n}` })));
+  }
+});
+
+test("mails that a policy takes out of the review are not proven, so the run refuses", () => {
+  nothingHandedOn(run(campaign(), { answer: (t) => approve(t.slice(0, 5)) }), /approval of 5 of 6 follow-up mails only/, "one mail left out");
+  nothingHandedOn(run(TWO(), { answer: (t) => approve([t[0], t[0]]) }), /approval of 1 of 2 follow-up mails only/, "one mail named twice");
 });
 
 for (const [what, filing] of [
