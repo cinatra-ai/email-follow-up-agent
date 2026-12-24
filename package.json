@@ -5,7 +5,7 @@
   "files": [
     "cinatra"
   ],
-  "description": "Generates follow-up email drafts and schedules their cadence for an email outreach campaign. Its review is not a step of the run: once the run files the follow-up digest, the digest's review opens on its own, and the run never waits for it.",
+  "description": "Writes one follow-up mail for each recipient of an outreach campaign and each follow-up day. The person reviews each mail in a step of the run, and the run waits for that review. The agent sends nothing. This version ends every run before it writes: the step that reads the first mails comes with the next version.",
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs"
@@ -39,7 +39,7 @@
     "sourceVersionId": "ff2305ae-0aeb-441a-bce2-813390f38eda",
     "sourceVersionNumber": 1,
     "riskLevel": "low",
-    "hasApprovalGates": false,
+    "hasApprovalGates": true,
     "toolAccess": [],
     "ownerOrgId": null
   }

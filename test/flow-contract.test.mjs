@@ -6,13 +6,12 @@
 // What they lock in (cinatra#2047 row 8 / cinatra#1796):
 //   1. The flow carries NO reference to the retired reviewer/auditor agents —
 //      no package ref, no renderer/gate id, no `reviewer:` a2ui surface id, and
-//      no `hitlScreens` pin. Review is core-driven: core opens the review gate
-//      on the artifact this flow produces, so the flow ships no review wiring.
-//   2. The flow declares NO mid-run approval gate of its own.
-//   3. The graph is internally consistent after the gate removal: every node is
-//      reachable, every dataflow edge names a real node/port, and every EndNode
-//      output is edge-sourced (the host's EndNode output-source invariant, which
-//      the declarative artifact binding relies on).
+//      no `hitlScreens` pin. The review is the application's own.
+//   2. The flow declares exactly ONE pause, the review of the filed follow-up
+//      mails, and the manifest says that it has one (cinatra#6837).
+//   3. The graph is internally consistent: every node is reachable, every
+//      dataflow edge names a real node/port, and every EndNode output is
+//      edge-sourced (the host's EndNode output-source invariant).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -65,25 +64,17 @@ test("the flow declares no hitlScreens pin", () => {
   assert.deepEqual(screens ?? [], [], "the flow still declares hitlScreens");
 });
 
-test("the flow declares no mid-run approval gate", () => {
+test("the review of the filed mails is the flow's one pause, and the manifest claims it", () => {
   const refs = oas.$referenced_components ?? {};
   const gated = Object.entries(refs)
     .filter(([, node]) => node?.metadata?.cinatra?.requiresApproval === true)
     .map(([id]) => id);
-  assert.deepEqual(gated, [], `flow nodes still require approval: ${gated.join(", ")}`);
-  assert.equal(
-    pkg.cinatra.hasApprovalGates,
-    false,
-    "package.json still advertises hasApprovalGates",
-  );
-});
-
-test("no InputMessageNode remains in the graph", () => {
-  const refs = oas.$referenced_components ?? {};
-  const inputMessages = Object.entries(refs)
+  const pauses = Object.entries(refs)
     .filter(([, node]) => node?.component_type === "InputMessageNode")
     .map(([id]) => id);
-  assert.deepEqual(inputMessages, [], `stale gate node(s): ${inputMessages.join(", ")}`);
+  assert.deepEqual(gated, ["review_mails"]);
+  assert.deepEqual(pauses, ["review_mails"]);
+  assert.equal(pkg.cinatra.hasApprovalGates, true, "package.json does not say that the flow has a gate");
 });
 
 test("every node ref, control edge and data edge resolves to a declared component", () => {
@@ -151,23 +142,16 @@ test("every EndNode output is edge-sourced and the flow outputs match", () => {
   }
 });
 
-test("the declarative artifact binding still names real EndNode outputs", () => {
+test("the filing step files the one kind the manifest produces, and the end node files nothing again", () => {
   const refs = oas.$referenced_components ?? {};
-  let bindings = 0;
-  for (const node of Object.values(refs)) {
-    if (node?.component_type !== "EndNode") continue;
-    const titles = new Set((node.outputs ?? []).map((o) => o.title));
-    for (const out of node.outputs ?? []) {
-      const binding = out?.cinatra?.artifact;
-      if (!binding) continue;
-      bindings += 1;
-      assert.equal(titles.has(binding.contentFrom), true, `artifact contentFrom "${binding.contentFrom}" is not an output of this EndNode`);
-      if (binding.titleFrom !== undefined) {
-        assert.equal(titles.has(binding.titleFrom), true, `artifact titleFrom "${binding.titleFrom}" is not an output of this EndNode`);
-      }
-      const produced = (pkg.cinatra.produces ?? []).map((p) => p.extension);
-      assert.equal(produced.includes(binding.extension), true, `artifact binding extension "${binding.extension}" is not in cinatra.produces`);
-    }
-  }
-  assert.equal(bindings, 1, "expected exactly one declarative artifact binding");
+  const filing = Object.values(refs).filter((node) => node?.data?.tool === "artifact_materialize");
+  assert.deepEqual(
+    filing.map((node) => ({ extension: node.data.input.extension, objectTypeId: node.data.input.objectTypeId })),
+    pkg.cinatra.produces,
+  );
+  const bound = Object.values(refs)
+    .filter((node) => node?.component_type === "EndNode")
+    .flatMap((node) => node.outputs ?? [])
+    .filter((out) => out?.cinatra?.artifact);
+  assert.deepEqual(bound, [], "the mails are filed a second time at the end of the run");
 });

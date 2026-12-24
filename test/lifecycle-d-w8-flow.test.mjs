@@ -3,12 +3,12 @@
 // (8) The campaign is a visible pick: the start form shows it and asks for it,
 // since no flow supplies it. It is never hidden and never defaulted away.
 //
-// (10) The follow-up review is not a step of the run: the digest this run files
-// opens its own review afterwards. The flow has no pause of its own, and the
-// manifest says so in its description instead of claiming a gate.
+// (10) The review of the follow-up mails is a step of the run
+// (cinatra-ai/cinatra#6837): the run waits for it, and the manifest says so.
 //
 // (19) A run that ends closes with a plain sentence - how many follow-ups were
-// written, or that none was - never with the raw values the run hands on.
+// written and reviewed - never with the raw values the run hands on. A run that
+// wrote none ends with the refusal of a check, which names the reason.
 //
 // The last two arms re-state the runtime loader's two mount rules over this
 // flow, as cinatra-ai/email-outreach-agent holds them in its own suite: (A)
@@ -38,9 +38,9 @@ const dataEdges = (oas.data_flow_connections ?? []).map((e) => [
 const countDataEdges = (from, to) => dataEdges.filter(([f, t]) => f === from && t === to).length;
 const outsideComment = (message) => String(message ?? "").replace(/\{#[\s\S]*?#\}/g, "");
 
+const NOT_YET_SENTENCE = "This version ends every run before it writes: the step that reads the first mails comes with the next version.";
 const REVIEW_SENTENCE =
-  "Its review is not a step of the run: once the run files the follow-up digest, " +
-  "the digest's review opens on its own, and the run never waits for it.";
+  "The person reviews each mail in a step of the run, and the run waits for that review.";
 
 test("(8) the campaign is a visible pick: shown, required and never defaulted away", () => {
   const meta = start.metadata.cinatra;
@@ -55,61 +55,36 @@ test("(8) the campaign is a visible pick: shown, required and never defaulted aw
   assert.deepEqual(meta.hidden, ["agent_run_id"]);
 });
 
-test("(10) the flow has no pause of its own and the manifest claims none", () => {
-  assert.deepEqual(nodesOfType("InputMessageNode").map((n) => n.id), [], "the flow has a pause step");
-  assert.deepEqual(oas.metadata?.cinatra?.hitlScreens ?? [], [], "the flow names a review screen");
-  const gated = Object.entries(refs)
-    .filter(([, n]) => n?.metadata?.cinatra?.requiresApproval === true)
-    .map(([id]) => id);
-  assert.deepEqual(gated, [], "a step of the flow requires approval");
-  assert.equal(pkg.cinatra.hasApprovalGates, false, "the manifest claims a gate its flow lacks");
+test("(10) the review of the mails is a step of the run and the manifest says so", () => {
+  assert.deepEqual(nodesOfType("InputMessageNode").map((n) => n.id), ["review_mails"]);
+  assert.deepEqual(oas.metadata?.cinatra?.hitlScreens ?? [], [], "the flow names a review screen of its own");
+  assert.equal(pkg.cinatra.hasApprovalGates, true);
+  assert.equal(oas.metadata.cinatra.type, "flow", "a flow with a pause is of the type flow");
   assert.deepEqual(pkg.cinatra.produces, [
     { extension: "@cinatra-ai/email-artifacts", objectTypeId: "@cinatra-ai/email:body" },
   ]);
-  const bound = refs.end.outputs.filter((o) => o?.cinatra?.artifact).map((o) => o.title);
-  assert.deepEqual(bound, ["followupDigest"], "the digest is no longer the run's filed artifact");
-});
-
-test("(10) the manifest says the digest's review opens on its own after the run", () => {
-  assert.ok(
-    String(pkg.description ?? "").includes(REVIEW_SENTENCE),
-    "the manifest says nothing of the review the digest opens after the run",
-  );
+  assert.ok(String(pkg.description ?? "").includes(REVIEW_SENTENCE), "the manifest says nothing of the review");
+  assert.ok(String(pkg.description ?? "").includes(NOT_YET_SENTENCE), "the manifest does not say that this version refuses every run");
 });
 
 test("(19) the run ends in plain language, never in the envelope", () => {
   const summary = refs.followup_summary;
-  assert.ok(summary, "the run has no closing statement");
   assert.equal(summary.component_type, "OutputMessageNode");
-  assert.ok(oas.nodes.some((n) => n.$component_ref === "followup_summary"), "the closing statement is not a step of the flow");
-  assert.ok(hasEdge("followup", "followup_summary"), "the run's last step does not pass the closing statement");
+  assert.ok(hasEdge("hand_on_branch", "followup_summary"), "the run's last step does not pass the closing statement");
   assert.ok(hasEdge("followup_summary", "end"), "the closing statement does not lead to the end");
-  assert.ok(!hasEdge("followup", "end"), "the run still jumps straight to its end");
+  assert.ok(!hasEdge("hand_on_branch", "end"), "the run jumps straight to its end");
+  assert.equal(
+    summary.message,
+    "{% if mailCount == 1 %}1 follow-up mail was written and reviewed." +
+      "{% else %}{{ mailCount }} follow-up mails were written and reviewed.{% endif %} This agent has not sent any of them.",
+  );
+  assert.deepEqual(summary.inputs, [{ title: "mailCount", type: "integer", default: 0 }]);
+  assert.equal(countDataEdges("hand_on.mailCount", "followup_summary.mailCount"), 1);
   assert.deepEqual(
     refs.end.outputs.map((o) => o.title),
-    ["followupBundle", "followupDigest", "summary"],
+    ["followUpBundles", "followupBundleRef"],
     "the end node no longer carries the values the run hands on",
   );
-});
-
-test("(19) an empty follow-up run ends in plain language", () => {
-  const summary = refs.followup_summary;
-  assert.ok(summary, "the run has no closing statement");
-  const message = String(summary.message ?? "");
-  assert.equal(
-    message,
-    "{# pyagentspec-input-hint (do not remove): {{ followupBundle }} #}" +
-      "{% if not followupBundle or not followupBundle.draftedEmails %}No follow-up email was written in this run: " +
-      "the cadence named no day to follow up on, or no follow-up could be written for it." +
-      "{% else %}{{ followupBundle.draftedEmails | length }} follow-up emails were written and filed in the follow-up digest.{% endif %}",
-    "each outcome does not reach its own sentence: nothing written, follow-ups filed",
-  );
-  assert.match(message, /no follow-up email was written/i, "an empty follow-up run has no plain-language ending");
-  assert.match(message, /follow-up emails were written/i, "a run with follow-ups has no plain-language ending");
-  assert.match(outsideComment(message), /\bfollowupBundle\b/, "the sentence never reads the follow-up bundle");
-  assert.equal(summary.metadata?.cinatra?.purpose, "plain-language-follow-up-ending");
-  assert.deepEqual(summary.inputs, [{ title: "followupBundle", type: "object", default: {} }]);
-  assert.equal(countDataEdges("followup.followupBundle", "followup_summary.followupBundle"), 1);
 });
 
 /** The inputs a node CONSUMES: an EndNode names them under `outputs`, every
