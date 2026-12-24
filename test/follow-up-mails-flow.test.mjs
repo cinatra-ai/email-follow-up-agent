@@ -146,12 +146,14 @@ const PEOPLE = [
 ];
 const peopleOf = (n) => Array.from({ length: n }, (_, i) => ({ contactId: `c-${i + 1}`, name: `Person ${i + 1}`, email: `p${i + 1}@example.com`, company: "Example" }));
 
+/** The records as the outreach run saves them: each names the run, and only the campaign's own id names the campaign. */
 function campaign(people = PEOPLE, days = [3, 7]) {
   return {
-    list: { type: "@cinatra-ai/campaigns:recipients", data: { confirmedRecipients: people } },
+    record: { type: "@cinatra-ai/campaigns:context", data: { cinatra_agent_run_id: "run-1", name: "Outreach", callToAction: CTA } },
+    list: { type: "@cinatra-ai/campaigns:recipients", data: { cinatra_agent_run_id: "run-1", confirmedRecipients: people } },
     first: {
       type: "@cinatra-ai/campaigns:email-draft-bundle",
-      data: { drafts: people.map((p) => ({ recipientId: p.contactId, recipientName: p.name, recipientEmail: p.email, subject: `First to ${p.name}`, body: `Hello ${p.name}, first mail. ${CTA}` })) },
+      data: { cinatra_agent_run_id: "run-1", drafts: people.map((p) => ({ recipientId: p.contactId, recipientName: p.name, recipientEmail: p.email, subject: `First to ${p.name}`, body: `Hello ${p.name}, first mail. ${CTA}` })) },
     },
     start: {
       campaignId: "campaign-1", followUpDays: days, confirmedRecipientsRef: LIST_REF, approvedDraftBundleRef: FIRST_REF, callToAction: CTA, agent_run_id: "run-1",
@@ -186,7 +188,7 @@ function run(c, { change = (mails) => mails, record = (data) => data, filing = (
       throw new RunRefused(input.sentence);
     }
     if (tool === "objects_read") {
-      const row = { [LIST_REF]: c.list, [FIRST_REF]: c.first, [SAVED_REF]: saved }[input.objectId];
+      const row = { "campaign-1": c.record, [LIST_REF]: c.list, [FIRST_REF]: c.first, [SAVED_REF]: saved }[input.objectId];
       if (!row) throw new Error(`no object ${input.objectId}`);
       return JSON.parse(JSON.stringify({ objectId: input.objectId, ...row }));
     }
@@ -305,7 +307,6 @@ test("a used send item counts only for the revision that was released", () => {
   c.start.sendItems[1].representationRevisionId = "first-rev-2-old";
   assert.deepEqual(run(c).outputs.followUpBundles.map((b) => b.emailBodies.map((x) => x.contactId)), [["c-1", "c-3"], ["c-1", "c-3"]]);
   c.start.sendItems.forEach((i) => { delete i.representationRevisionId; });
-  c.start.emailBodies.forEach((b) => { delete b.representationRevisionId; });
   refusedBeforeReview(run(c), /None of the first mails/);
 });
 
@@ -334,6 +335,130 @@ test("a contact whose address is only in the draft or only in the list goes on",
   assert.equal(run(c).filed[0].members.length, 6);
 });
 
+for (const [what, breakIt] of [
+  ["a released mail that was not handed over went to a wrong address", (c) => { c.start.sendItems[1].used = false; c.start.emailBodies[1].recipientEmail = "eve@example.com"; }],
+  ["a second row of the list has another address for the contact", (c) => { c.list.data.confirmedRecipients = [...PEOPLE, { contactId: "c-2", name: "Ben O'Hill", email: "eve@example.com" }]; }],
+]) {
+  test(`${what}: the run ends before any mail is written`, () => {
+    const c = campaign();
+    breakIt(c);
+    const r = run(c);
+    refusedBeforeReview(r, /The first mail to Ben O'Hill was released to another address than/);
+    assert.equal(r.modelCalls.length, 0, "the drafting step ran");
+  });
+}
+
+for (const [what, breakIt, words] of [
+  ["a released mail without a revision", (c) => { delete c.start.emailBodies[1].representationRevisionId; }, /First mail 2 .* names no filed version of its text/],
+  ["a released mail without an artifact", (c) => { c.start.emailBodies[1].artifactId = " "; }, /First mail 2 .* names no filed version of its text/],
+  ["one filed text released twice", (c) => { c.start.emailBodies[1].artifactId = "first-1"; }, /First mail 2 .* names no filed version of its text, or one another mail names/],
+  ["a released mail that is no mail", (c) => { c.start.emailBodies[1] = "x"; }, /First mail 2 .* names no filed version of its text/],
+  ["another subject than the saved mail's", (c) => { c.start.emailBodies[1].subject = "Another"; }, /The saved first mail to Ben O'Hill is not the one that was released/],
+  ["two saved mails for one contact", (c) => { c.first.data.drafts.push({ ...c.first.data.drafts[1], body: "Another" }); }, /more than one saved first mail for Ben O'Hill/],
+]) {
+  test(`${what} ends the run before any mail is written, also when that mail was not handed over`, () => {
+    for (const used of [true, false]) {
+      const c = campaign();
+      c.start.sendItems[1].used = used;
+      breakIt(c);
+      const r = run(c);
+      refusedBeforeReview(r, words);
+      assert.equal(r.modelCalls.length, 0, "the drafting step ran");
+    }
+  });
+}
+
+// ---- the records are the ones of this run and this campaign ----
+
+for (const [where, words] of [
+  ["record", /The campaign of this run is not a saved campaign of this run/],
+  ["list", /The recipient list handed to this run belongs to another campaign or another run/],
+  ["first", /The first mails handed to this run belong to another campaign or another run/],
+]) {
+  test(`${{ record: "the campaign", list: "the recipient list", first: "the first mails" }[where]} of another run or campaign ends the run before any text is taken from it`, () => {
+    const breaks = [
+      (d) => { d.cinatra_agent_run_id = "run-0"; },
+      (d) => { delete d.cinatra_agent_run_id; },
+      ...(where === "record" ? [] : [(d) => { d.campaignId = "campaign-2"; }]),
+    ];
+    for (const breakIt of breaks) {
+      const c = campaign();
+      breakIt(c[where].data);
+      const r = run(c);
+      refusedBeforeReview(r, words);
+      assert.equal(r.modelCalls.length, 0, "the drafting step ran");
+    }
+  });
+}
+
+test("a campaign id that names another kind of record ends the run", () => {
+  const c = campaign();
+  c.record.type = "@cinatra-ai/campaigns:recipients";
+  refusedBeforeReview(run(c), /The campaign of this run is not a saved campaign of this run/);
+});
+
+test("records that name the campaign of this run go on", () => {
+  const c = campaign();
+  c.list.data.campaignId = "campaign-1";
+  c.first.data.campaignId = "campaign-1";
+  assert.equal(run(c).filed[0].members.length, 6);
+});
+
+// ---- the first mails are read as the delivery agent reads them ----
+
+/** What the delivery agent's own steps read from the first mails of a campaign, or null when they refuse them. */
+function readByDelivery(c) {
+  const host = (tool, input) => {
+    if (tool === "run_refuse") throw new RunRefused(input.sentence);
+    if (tool === "objects_read") return JSON.parse(JSON.stringify({ objectId: input.objectId, ...{ [LIST_REF]: c.list, [FIRST_REF]: c.first }[input.objectId] }));
+    throw new Error(tool);
+  };
+  const given = Object.fromEntries(Object.entries(c.start).map(([k, v]) => [`start.${k}`, v]));
+  try {
+    const { produced } = trace(delivery, { from: "send_inputs_wrap", stops: ["read_send_bodies"], given, host });
+    return produced.get("send_join.plan").map((m) => [m.contactId, m.name, m.address, m.subject, m.body]);
+  } catch (e) {
+    if (!(e instanceof RunRefused)) throw e;
+    return null;
+  }
+}
+
+test("the planner reads exactly the bundles the delivery agent's reader accepts, and the same mails from them", () => {
+  const types = [
+    "@cinatra-ai/campaigns:email-draft-bundle", "@cinatra-ai/dynamic:email-drafts-bundle", "@cinatra-ai/dynamic:approved-email-draft-bundle",
+    "@cinatra-ai/campaigns:email-followup-bundle", "@cinatra-ai/campaigns:recipients", "",
+  ];
+  const keys = ["drafts", "confirmedRecipients", "draftedEmails", "recipients", "sequence", "followups"];
+  const rename = (from, to) => (d) => { const { [from]: value, ...rest } = d; return { ...rest, [to]: value }; };
+  const rows = [
+    ["as saved", (d) => d],
+    ["contactId", rename("recipientId", "contactId")],
+    ["email", rename("recipientEmail", "email")],
+    ["bodyHtml", rename("body", "bodyHtml")],
+    ["body before bodyHtml", (d) => ({ ...d, bodyHtml: "other" })],
+    ["address from the list", ({ recipientEmail, ...d }) => d],
+    ["name from the list", ({ recipientName, ...d }) => d],
+    ["no contact", ({ recipientId, ...d }) => d],
+    ["no subject", ({ subject, ...d }) => d],
+  ];
+  const variants = [
+    ...types.flatMap((type) => keys.map((key) => [type, key, "as saved", (d) => d])),
+    ...rows.map(([what, change]) => [types[0], "drafts", what, change]),
+  ];
+  let accepted = 0;
+  for (const [type, key, what, change] of variants) {
+    const c = campaign();
+    const { drafts, ...rest } = c.first.data;
+    c.first = { type, data: { ...rest, [key]: drafts.map(change) } };
+    const byDelivery = readByDelivery(c);
+    const r = run(c);
+    const byPlanner = r.modelCalls.length === 0 ? null : r.modelCalls[0].inputs.recipients.map((x) => [x.recipientId, x.name, x.email, x.firstSubject, x.firstBody]);
+    assert.deepEqual(byPlanner, byDelivery, `${type || "no type"}, ${key}, ${what}`);
+    if (byDelivery) accepted += 1;
+  }
+  assert.equal(accepted, 3 * 2 + 7, "the table holds the accepted shapes: three types, two keys, seven forms of a mail");
+});
+
 // ---- the limit of 50 mails, before anything is written ----
 
 test("more than 50 mails are refused with a sentence before any mail is written", () => {
@@ -356,6 +481,7 @@ test("a run without first mails, call to action or handed-over mail ends before 
     [(c) => { c.start.approvedDraftBundleRef = ""; }, /was given no first mails/],
     [(c) => { c.start.emailBodies = []; }, /was given no first mails/],
     [(c) => { c.start.callToAction = " "; }, /was given no call to action/],
+    [(c) => { c.start.campaignId = " "; }, /was given no campaign/],
     [(c) => { c.start.sendItems = []; }, /None of the first mails/],
     [(c) => { c.start.sendItems.forEach((i) => { i.used = "true"; }); }, /None of the first mails/],
     [(c) => { c.list.type = "other"; }, /not a recipient list/],
@@ -471,6 +597,14 @@ test("the handed-on revisions are exactly the ones the reviewer approved, one de
   const declined = run(campaign(), { decide: (_, i) => i !== 5 });
   assert.equal(declined.outputs, null, "the last mail was declined and the run handed something on");
   assert.match(declined.sentence, /was not approved/);
+});
+
+test("stated limit: a mail declined before a later approval is still handed on, because the run gets the last review's answer only", () => {
+  const r = run(campaign(), { decide: (_, i) => i !== 0 });
+  assert.equal(r.approved.some((x) => x.artifactId === "mail-1"), false, "the first mail was declined");
+  const handedOn = r.outputs.followUpBundles.flatMap((b) => b.emailBodies.map((x) => x.artifactId));
+  assert.equal(handedOn.length, 6);
+  assert.ok(handedOn.includes("mail-1"), "the limit is gone: hand on only what was approved, and drop this case and the note in the README");
 });
 
 for (const [what, filing] of [
