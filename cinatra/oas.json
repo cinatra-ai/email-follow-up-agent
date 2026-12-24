@@ -304,6 +304,21 @@
       "$component_ref": "file_mails"
     },
     {
+      "$component_ref": "filed_wrap"
+    },
+    {
+      "$component_ref": "filed"
+    },
+    {
+      "$component_ref": "filed_branch"
+    },
+    {
+      "$component_ref": "filed_refuse"
+    },
+    {
+      "$component_ref": "filed_refused"
+    },
+    {
       "$component_ref": "review_mails"
     },
     {
@@ -691,12 +706,74 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "file_mails_to_review_mails",
+      "name": "file_mails_to_filed_wrap",
       "from_node": {
         "$component_ref": "file_mails"
       },
       "to_node": {
+        "$component_ref": "filed_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "filed_wrap_to_filed",
+      "from_node": {
+        "$component_ref": "filed_wrap"
+      },
+      "to_node": {
+        "$component_ref": "filed"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "filed_to_filed_branch",
+      "from_node": {
+        "$component_ref": "filed"
+      },
+      "to_node": {
+        "$component_ref": "filed_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "filed_branch_ok_to_review_mails",
+      "from_node": {
+        "$component_ref": "filed_branch"
+      },
+      "from_branch": "ok",
+      "to_node": {
         "$component_ref": "review_mails"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "filed_branch_default_to_filed_refuse",
+      "from_node": {
+        "$component_ref": "filed_branch"
+      },
+      "from_branch": "default",
+      "to_node": {
+        "$component_ref": "filed_refuse"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "filed_refuse_to_filed_refused",
+      "from_node": {
+        "$component_ref": "filed_refuse"
+      },
+      "to_node": {
+        "$component_ref": "filed_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "filed_refused_to_end",
+      "from_node": {
+        "$component_ref": "filed_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
       }
     },
     {
@@ -1634,6 +1711,126 @@
         "$component_ref": "end"
       },
       "destination_input": "followupBundleRef"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_mails_wrap_campaignId",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "campaignId",
+      "destination_node": {
+        "$component_ref": "mails_wrap"
+      },
+      "destination_input": "campaignId"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_mails_wrap_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "agent_run_id",
+      "destination_node": {
+        "$component_ref": "mails_wrap"
+      },
+      "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "file_mails_to_filed_wrap_artifacts",
+      "source_node": {
+        "$component_ref": "file_mails"
+      },
+      "source_output": "artifacts",
+      "destination_node": {
+        "$component_ref": "filed_wrap"
+      },
+      "destination_input": "artifacts"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "file_mails_to_filed_wrap_reviewTargets",
+      "source_node": {
+        "$component_ref": "file_mails"
+      },
+      "source_output": "reviewTargets",
+      "destination_node": {
+        "$component_ref": "filed_wrap"
+      },
+      "destination_input": "reviewTargets"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "mails_to_filed_wrap_followUpMails",
+      "source_node": {
+        "$component_ref": "mails"
+      },
+      "source_output": "followUpMails",
+      "destination_node": {
+        "$component_ref": "filed_wrap"
+      },
+      "destination_input": "followUpMails"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "filed_wrap_to_filed_text",
+      "source_node": {
+        "$component_ref": "filed_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "filed"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "filed_to_filed_branch_verdict",
+      "source_node": {
+        "$component_ref": "filed"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "filed_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "filed_to_filed_refuse_sentence",
+      "source_node": {
+        "$component_ref": "filed"
+      },
+      "source_output": "sentence",
+      "destination_node": {
+        "$component_ref": "filed_refuse"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "filed_to_filed_refused_sentence",
+      "source_node": {
+        "$component_ref": "filed"
+      },
+      "source_output": "sentence",
+      "destination_node": {
+        "$component_ref": "filed_refused"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_filed_refuse_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "agent_run_id",
+      "destination_node": {
+        "$component_ref": "filed_refuse"
+      },
+      "destination_input": "agent_run_id"
     }
   ],
   "$referenced_components": {
@@ -2273,7 +2470,7 @@
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "Lists the recipients of the follow-ups: every first mail that was handed to the mail connector (used true), with its contact, address and subject as they were released, and the name, company and text from the saved first mails and the recipient list. It refuses, in this order: a list or a bundle of another kind; a campaign none of whose first mails was handed over; more than 50 follow-up mails (recipients times days), before anything is written; a first mail without a contact or an address; two first mails for one contact; a first mail whose text is not in the saved bundle. The answer is the recipients or the sentence the run fails with. It reads nothing."
+          "description": "Lists the recipients of the follow-ups: every first mail whose released revision was handed to the mail connector (a used item with the same artifact and the same revision), with its contact, address and subject as they were released, and the name, company and text from the saved first mails and the recipient list. It refuses, in this order: a list or a bundle of another kind; a campaign none of whose first mails was handed over; more than 50 follow-up mails (recipients times days), before anything is written; a first mail without a contact or an address; two first mails for one contact; a first mail released to another address than the one its saved draft and the recipient list have for that contact, or with no address to compare; a first mail whose text is not in the saved bundle. The answer is the recipients or the sentence the run fails with. It reads nothing."
         }
       },
       "inputs": [
@@ -2330,9 +2527,9 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def textor: if type == \"string\" then jstrim else \"\" end; def rowsof: if (.confirmedRecipients | type) == \"array\" then .confirmedRecipients elif (.recipients | type) == \"array\" then .recipients else [] end; def draftsof: if (.drafts | type) == \"array\" then .drafts elif (.draftedEmails | type) == \"array\" then .draftedEmails else [] end; def nameof: (.name | textor) as $n | if $n != \"\" then $n else ([.firstName, .lastName] | map(textor | select(. != \"\")) | join(\" \")) end; def companyof: [.company, .accountName, .companyName] | map(textor | select(. != \"\")) | .[0] // \"\"; def many($n; $one; $more): \"\\($n) \" + (if $n == 1 then $one else $more end); def result: .days as $days | if .list.type != \"@cinatra-ai/campaigns:recipients\" or (.list.data | type) != \"object\" then {sentence: \"The recipient list handed to this run is not a recipient list, so no follow-up mail is written.\"} elif .bundle.type != \"@cinatra-ai/campaigns:email-draft-bundle\" or (.bundle.data | type) != \"object\" then {sentence: \"The first mails handed to this run are not a bundle of mails, so no follow-up mail is written.\"} else (.list.data | rowsof) as $R | (.bundle.data | draftsof) as $D | [(.sendItems | if type == \"array\" then .[] else empty end) | select(type == \"object\" and .used == true) | .artifactId | trimmed | select(. != null)] as $used | [.emailBodies[] | select(type == \"object\") | (.artifactId | trimmed) as $id | select($id != null and any($used[]; . == $id))] as $F | ($F | length) as $n | ($days | length) as $m | if $n == 0 then {sentence: \"None of the first mails of this campaign was handed to the mail connector, so no follow-up mail is written.\"} elif $m == 0 then {sentence: \"No follow-up day was handed on, so no follow-up mail is written.\"} elif $n * $m > 50 then {sentence: (\"This campaign has \" + many($n; \"recipient\"; \"recipients\") + \" and \" + many($m; \"follow-up day\"; \"follow-up days\") + \", which makes \\($n * $m) follow-up mails. One campaign can have at most 50, so nothing was written. Start again with fewer follow-up days or fewer recipients.\")} else [range(0; $n) as $i | $F[$i] as $f | ($f.contactId | trimmed) as $c | ($f.recipientEmail | trimmed) as $e | (first($D[] | select(contactkey != null and contactkey == $c)) // null) as $d | (first($R[] | select(contactkey != null and contactkey == $c)) // {}) as $r | {recipientId: $c, name: (($d.recipientName | textor) as $own | if $own != \"\" then $own else ($r | nameof) end), email: $e, company: (($r | companyof) as $co | if $co != \"\" then $co else ($d.recipientCompany | textor) end), firstSubject: (($f.subject | trimmed) // ($d.subject | trimmed) // \"\"), firstBody: (($d.body | trimmed) // ($d.bodyHtml | trimmed))}] as $P | (first(range(0; $n) as $i | $P[$i] as $p | if $p.recipientId == null or $p.email == null then \"First mail \\($i + 1) of this campaign names no contact or no address, so no follow-up mail is written.\" elif any($P[0:$i][]; .recipientId == $p.recipientId) then \"Two first mails of this campaign went to one contact (\\($p | named)), so no follow-up mail is written.\" elif $p.firstBody == null then \"The text of the first mail to \\($p | named) was not found, so no follow-up mail is written.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: $P} end end end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
-        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def textor: if type == \"string\" then jstrim else \"\" end; def rowsof: if (.confirmedRecipients | type) == \"array\" then .confirmedRecipients elif (.recipients | type) == \"array\" then .recipients else [] end; def draftsof: if (.drafts | type) == \"array\" then .drafts elif (.draftedEmails | type) == \"array\" then .draftedEmails else [] end; def nameof: (.name | textor) as $n | if $n != \"\" then $n else ([.firstName, .lastName] | map(textor | select(. != \"\")) | join(\" \")) end; def companyof: [.company, .accountName, .companyName] | map(textor | select(. != \"\")) | .[0] // \"\"; def many($n; $one; $more): \"\\($n) \" + (if $n == 1 then $one else $more end); def result: .days as $days | if .list.type != \"@cinatra-ai/campaigns:recipients\" or (.list.data | type) != \"object\" then {sentence: \"The recipient list handed to this run is not a recipient list, so no follow-up mail is written.\"} elif .bundle.type != \"@cinatra-ai/campaigns:email-draft-bundle\" or (.bundle.data | type) != \"object\" then {sentence: \"The first mails handed to this run are not a bundle of mails, so no follow-up mail is written.\"} else (.list.data | rowsof) as $R | (.bundle.data | draftsof) as $D | [(.sendItems | if type == \"array\" then .[] else empty end) | select(type == \"object\" and .used == true) | .artifactId | trimmed | select(. != null)] as $used | [.emailBodies[] | select(type == \"object\") | (.artifactId | trimmed) as $id | select($id != null and any($used[]; . == $id))] as $F | ($F | length) as $n | ($days | length) as $m | if $n == 0 then {sentence: \"None of the first mails of this campaign was handed to the mail connector, so no follow-up mail is written.\"} elif $m == 0 then {sentence: \"No follow-up day was handed on, so no follow-up mail is written.\"} elif $n * $m > 50 then {sentence: (\"This campaign has \" + many($n; \"recipient\"; \"recipients\") + \" and \" + many($m; \"follow-up day\"; \"follow-up days\") + \", which makes \\($n * $m) follow-up mails. One campaign can have at most 50, so nothing was written. Start again with fewer follow-up days or fewer recipients.\")} else [range(0; $n) as $i | $F[$i] as $f | ($f.contactId | trimmed) as $c | ($f.recipientEmail | trimmed) as $e | (first($D[] | select(contactkey != null and contactkey == $c)) // null) as $d | (first($R[] | select(contactkey != null and contactkey == $c)) // {}) as $r | {recipientId: $c, name: (($d.recipientName | textor) as $own | if $own != \"\" then $own else ($r | nameof) end), email: $e, company: (($r | companyof) as $co | if $co != \"\" then $co else ($d.recipientCompany | textor) end), firstSubject: (($f.subject | trimmed) // ($d.subject | trimmed) // \"\"), firstBody: (($d.body | trimmed) // ($d.bodyHtml | trimmed))}] as $P | (first(range(0; $n) as $i | $P[$i] as $p | if $p.recipientId == null or $p.email == null then \"First mail \\($i + 1) of this campaign names no contact or no address, so no follow-up mail is written.\" elif any($P[0:$i][]; .recipientId == $p.recipientId) then \"Two first mails of this campaign went to one contact (\\($p | named)), so no follow-up mail is written.\" elif $p.firstBody == null then \"The text of the first mail to \\($p | named) was not found, so no follow-up mail is written.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: $P} end end end; result | .sentence // \"\"",
-        "recipients": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def textor: if type == \"string\" then jstrim else \"\" end; def rowsof: if (.confirmedRecipients | type) == \"array\" then .confirmedRecipients elif (.recipients | type) == \"array\" then .recipients else [] end; def draftsof: if (.drafts | type) == \"array\" then .drafts elif (.draftedEmails | type) == \"array\" then .draftedEmails else [] end; def nameof: (.name | textor) as $n | if $n != \"\" then $n else ([.firstName, .lastName] | map(textor | select(. != \"\")) | join(\" \")) end; def companyof: [.company, .accountName, .companyName] | map(textor | select(. != \"\")) | .[0] // \"\"; def many($n; $one; $more): \"\\($n) \" + (if $n == 1 then $one else $more end); def result: .days as $days | if .list.type != \"@cinatra-ai/campaigns:recipients\" or (.list.data | type) != \"object\" then {sentence: \"The recipient list handed to this run is not a recipient list, so no follow-up mail is written.\"} elif .bundle.type != \"@cinatra-ai/campaigns:email-draft-bundle\" or (.bundle.data | type) != \"object\" then {sentence: \"The first mails handed to this run are not a bundle of mails, so no follow-up mail is written.\"} else (.list.data | rowsof) as $R | (.bundle.data | draftsof) as $D | [(.sendItems | if type == \"array\" then .[] else empty end) | select(type == \"object\" and .used == true) | .artifactId | trimmed | select(. != null)] as $used | [.emailBodies[] | select(type == \"object\") | (.artifactId | trimmed) as $id | select($id != null and any($used[]; . == $id))] as $F | ($F | length) as $n | ($days | length) as $m | if $n == 0 then {sentence: \"None of the first mails of this campaign was handed to the mail connector, so no follow-up mail is written.\"} elif $m == 0 then {sentence: \"No follow-up day was handed on, so no follow-up mail is written.\"} elif $n * $m > 50 then {sentence: (\"This campaign has \" + many($n; \"recipient\"; \"recipients\") + \" and \" + many($m; \"follow-up day\"; \"follow-up days\") + \", which makes \\($n * $m) follow-up mails. One campaign can have at most 50, so nothing was written. Start again with fewer follow-up days or fewer recipients.\")} else [range(0; $n) as $i | $F[$i] as $f | ($f.contactId | trimmed) as $c | ($f.recipientEmail | trimmed) as $e | (first($D[] | select(contactkey != null and contactkey == $c)) // null) as $d | (first($R[] | select(contactkey != null and contactkey == $c)) // {}) as $r | {recipientId: $c, name: (($d.recipientName | textor) as $own | if $own != \"\" then $own else ($r | nameof) end), email: $e, company: (($r | companyof) as $co | if $co != \"\" then $co else ($d.recipientCompany | textor) end), firstSubject: (($f.subject | trimmed) // ($d.subject | trimmed) // \"\"), firstBody: (($d.body | trimmed) // ($d.bodyHtml | trimmed))}] as $P | (first(range(0; $n) as $i | $P[$i] as $p | if $p.recipientId == null or $p.email == null then \"First mail \\($i + 1) of this campaign names no contact or no address, so no follow-up mail is written.\" elif any($P[0:$i][]; .recipientId == $p.recipientId) then \"Two first mails of this campaign went to one contact (\\($p | named)), so no follow-up mail is written.\" elif $p.firstBody == null then \"The text of the first mail to \\($p | named) was not found, so no follow-up mail is written.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: $P} end end end; result | .recipients // []"
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def textor: if type == \"string\" then jstrim else \"\" end; def rowsof: if (.confirmedRecipients | type) == \"array\" then .confirmedRecipients elif (.recipients | type) == \"array\" then .recipients else [] end; def draftsof: if (.drafts | type) == \"array\" then .drafts elif (.draftedEmails | type) == \"array\" then .draftedEmails else [] end; def nameof: (.name | textor) as $n | if $n != \"\" then $n else ([.firstName, .lastName] | map(textor | select(. != \"\")) | join(\" \")) end; def companyof: [.company, .accountName, .companyName] | map(textor | select(. != \"\")) | .[0] // \"\"; def many($n; $one; $more): \"\\($n) \" + (if $n == 1 then $one else $more end); def lower: if type == \"string\" then (jstrim | ascii_downcase) else \"\" end; def result: .days as $days | if .list.type != \"@cinatra-ai/campaigns:recipients\" or (.list.data | type) != \"object\" then {sentence: \"The recipient list handed to this run is not a recipient list, so no follow-up mail is written.\"} elif .bundle.type != \"@cinatra-ai/campaigns:email-draft-bundle\" or (.bundle.data | type) != \"object\" then {sentence: \"The first mails handed to this run are not a bundle of mails, so no follow-up mail is written.\"} else (.list.data | rowsof) as $R | (.bundle.data | draftsof) as $D | [(.sendItems | if type == \"array\" then .[] else empty end) | select(type == \"object\" and .used == true) | [(.artifactId | trimmed), (.representationRevisionId | trimmed)] | select(all(.[]; . != null))] as $used | [.emailBodies[] | select(type == \"object\") | [(.artifactId | trimmed), (.representationRevisionId | trimmed)] as $id | select(any($used[]; . == $id))] as $F | ($F | length) as $n | ($days | length) as $m | if $n == 0 then {sentence: \"None of the first mails of this campaign was handed to the mail connector, so no follow-up mail is written.\"} elif $m == 0 then {sentence: \"No follow-up day was handed on, so no follow-up mail is written.\"} elif $n * $m > 50 then {sentence: (\"This campaign has \" + many($n; \"recipient\"; \"recipients\") + \" and \" + many($m; \"follow-up day\"; \"follow-up days\") + \", which makes \\($n * $m) follow-up mails. One campaign can have at most 50, so nothing was written. Start again with fewer follow-up days or fewer recipients.\")} else [range(0; $n) as $i | $F[$i] as $f | ($f.contactId | trimmed) as $c | ($f.recipientEmail | trimmed) as $e | (first($D[] | select(contactkey != null and contactkey == $c)) // null) as $d | (first($R[] | select(contactkey != null and contactkey == $c)) // {}) as $r | {addresses: [(($d.recipientEmail | trimmed) // ($d.email | trimmed)), (($r.email | trimmed) // ($r.recipientEmail | trimmed)) | select(. != null) | lower], recipientId: $c, name: (($d.recipientName | textor) as $own | if $own != \"\" then $own else ($r | nameof) end), email: $e, company: (($r | companyof) as $co | if $co != \"\" then $co else ($d.recipientCompany | textor) end), firstSubject: (($f.subject | trimmed) // ($d.subject | trimmed) // \"\"), firstBody: (($d.body | trimmed) // ($d.bodyHtml | trimmed))}] as $P | (first(range(0; $n) as $i | $P[$i] as $p | if $p.recipientId == null or $p.email == null then \"First mail \\($i + 1) of this campaign names no contact or no address, so no follow-up mail is written.\" elif any($P[0:$i][]; .recipientId == $p.recipientId) then \"Two first mails of this campaign went to one contact (\\($p | named)), so no follow-up mail is written.\" elif ($p.addresses | length) == 0 or any($p.addresses[]; . != ($p.email | lower)) then \"The first mail to \\($p | named) was released to another address than the one on record for this contact, so no follow-up mail is written.\" elif $p.firstBody == null then \"The text of the first mail to \\($p | named) was not found, so no follow-up mail is written.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: ($P | map(del(.addresses)))} end end end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
+        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def textor: if type == \"string\" then jstrim else \"\" end; def rowsof: if (.confirmedRecipients | type) == \"array\" then .confirmedRecipients elif (.recipients | type) == \"array\" then .recipients else [] end; def draftsof: if (.drafts | type) == \"array\" then .drafts elif (.draftedEmails | type) == \"array\" then .draftedEmails else [] end; def nameof: (.name | textor) as $n | if $n != \"\" then $n else ([.firstName, .lastName] | map(textor | select(. != \"\")) | join(\" \")) end; def companyof: [.company, .accountName, .companyName] | map(textor | select(. != \"\")) | .[0] // \"\"; def many($n; $one; $more): \"\\($n) \" + (if $n == 1 then $one else $more end); def lower: if type == \"string\" then (jstrim | ascii_downcase) else \"\" end; def result: .days as $days | if .list.type != \"@cinatra-ai/campaigns:recipients\" or (.list.data | type) != \"object\" then {sentence: \"The recipient list handed to this run is not a recipient list, so no follow-up mail is written.\"} elif .bundle.type != \"@cinatra-ai/campaigns:email-draft-bundle\" or (.bundle.data | type) != \"object\" then {sentence: \"The first mails handed to this run are not a bundle of mails, so no follow-up mail is written.\"} else (.list.data | rowsof) as $R | (.bundle.data | draftsof) as $D | [(.sendItems | if type == \"array\" then .[] else empty end) | select(type == \"object\" and .used == true) | [(.artifactId | trimmed), (.representationRevisionId | trimmed)] | select(all(.[]; . != null))] as $used | [.emailBodies[] | select(type == \"object\") | [(.artifactId | trimmed), (.representationRevisionId | trimmed)] as $id | select(any($used[]; . == $id))] as $F | ($F | length) as $n | ($days | length) as $m | if $n == 0 then {sentence: \"None of the first mails of this campaign was handed to the mail connector, so no follow-up mail is written.\"} elif $m == 0 then {sentence: \"No follow-up day was handed on, so no follow-up mail is written.\"} elif $n * $m > 50 then {sentence: (\"This campaign has \" + many($n; \"recipient\"; \"recipients\") + \" and \" + many($m; \"follow-up day\"; \"follow-up days\") + \", which makes \\($n * $m) follow-up mails. One campaign can have at most 50, so nothing was written. Start again with fewer follow-up days or fewer recipients.\")} else [range(0; $n) as $i | $F[$i] as $f | ($f.contactId | trimmed) as $c | ($f.recipientEmail | trimmed) as $e | (first($D[] | select(contactkey != null and contactkey == $c)) // null) as $d | (first($R[] | select(contactkey != null and contactkey == $c)) // {}) as $r | {addresses: [(($d.recipientEmail | trimmed) // ($d.email | trimmed)), (($r.email | trimmed) // ($r.recipientEmail | trimmed)) | select(. != null) | lower], recipientId: $c, name: (($d.recipientName | textor) as $own | if $own != \"\" then $own else ($r | nameof) end), email: $e, company: (($r | companyof) as $co | if $co != \"\" then $co else ($d.recipientCompany | textor) end), firstSubject: (($f.subject | trimmed) // ($d.subject | trimmed) // \"\"), firstBody: (($d.body | trimmed) // ($d.bodyHtml | trimmed))}] as $P | (first(range(0; $n) as $i | $P[$i] as $p | if $p.recipientId == null or $p.email == null then \"First mail \\($i + 1) of this campaign names no contact or no address, so no follow-up mail is written.\" elif any($P[0:$i][]; .recipientId == $p.recipientId) then \"Two first mails of this campaign went to one contact (\\($p | named)), so no follow-up mail is written.\" elif ($p.addresses | length) == 0 or any($p.addresses[]; . != ($p.email | lower)) then \"The first mail to \\($p | named) was released to another address than the one on record for this contact, so no follow-up mail is written.\" elif $p.firstBody == null then \"The text of the first mail to \\($p | named) was not found, so no follow-up mail is written.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: ($P | map(del(.addresses)))} end end end; result | .sentence // \"\"",
+        "recipients": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def textor: if type == \"string\" then jstrim else \"\" end; def rowsof: if (.confirmedRecipients | type) == \"array\" then .confirmedRecipients elif (.recipients | type) == \"array\" then .recipients else [] end; def draftsof: if (.drafts | type) == \"array\" then .drafts elif (.draftedEmails | type) == \"array\" then .draftedEmails else [] end; def nameof: (.name | textor) as $n | if $n != \"\" then $n else ([.firstName, .lastName] | map(textor | select(. != \"\")) | join(\" \")) end; def companyof: [.company, .accountName, .companyName] | map(textor | select(. != \"\")) | .[0] // \"\"; def many($n; $one; $more): \"\\($n) \" + (if $n == 1 then $one else $more end); def lower: if type == \"string\" then (jstrim | ascii_downcase) else \"\" end; def result: .days as $days | if .list.type != \"@cinatra-ai/campaigns:recipients\" or (.list.data | type) != \"object\" then {sentence: \"The recipient list handed to this run is not a recipient list, so no follow-up mail is written.\"} elif .bundle.type != \"@cinatra-ai/campaigns:email-draft-bundle\" or (.bundle.data | type) != \"object\" then {sentence: \"The first mails handed to this run are not a bundle of mails, so no follow-up mail is written.\"} else (.list.data | rowsof) as $R | (.bundle.data | draftsof) as $D | [(.sendItems | if type == \"array\" then .[] else empty end) | select(type == \"object\" and .used == true) | [(.artifactId | trimmed), (.representationRevisionId | trimmed)] | select(all(.[]; . != null))] as $used | [.emailBodies[] | select(type == \"object\") | [(.artifactId | trimmed), (.representationRevisionId | trimmed)] as $id | select(any($used[]; . == $id))] as $F | ($F | length) as $n | ($days | length) as $m | if $n == 0 then {sentence: \"None of the first mails of this campaign was handed to the mail connector, so no follow-up mail is written.\"} elif $m == 0 then {sentence: \"No follow-up day was handed on, so no follow-up mail is written.\"} elif $n * $m > 50 then {sentence: (\"This campaign has \" + many($n; \"recipient\"; \"recipients\") + \" and \" + many($m; \"follow-up day\"; \"follow-up days\") + \", which makes \\($n * $m) follow-up mails. One campaign can have at most 50, so nothing was written. Start again with fewer follow-up days or fewer recipients.\")} else [range(0; $n) as $i | $F[$i] as $f | ($f.contactId | trimmed) as $c | ($f.recipientEmail | trimmed) as $e | (first($D[] | select(contactkey != null and contactkey == $c)) // null) as $d | (first($R[] | select(contactkey != null and contactkey == $c)) // {}) as $r | {addresses: [(($d.recipientEmail | trimmed) // ($d.email | trimmed)), (($r.email | trimmed) // ($r.recipientEmail | trimmed)) | select(. != null) | lower], recipientId: $c, name: (($d.recipientName | textor) as $own | if $own != \"\" then $own else ($r | nameof) end), email: $e, company: (($r | companyof) as $co | if $co != \"\" then $co else ($d.recipientCompany | textor) end), firstSubject: (($f.subject | trimmed) // ($d.subject | trimmed) // \"\"), firstBody: (($d.body | trimmed) // ($d.bodyHtml | trimmed))}] as $P | (first(range(0; $n) as $i | $P[$i] as $p | if $p.recipientId == null or $p.email == null then \"First mail \\($i + 1) of this campaign names no contact or no address, so no follow-up mail is written.\" elif any($P[0:$i][]; .recipientId == $p.recipientId) then \"Two first mails of this campaign went to one contact (\\($p | named)), so no follow-up mail is written.\" elif ($p.addresses | length) == 0 or any($p.addresses[]; . != ($p.email | lower)) then \"The first mail to \\($p | named) was released to another address than the one on record for this contact, so no follow-up mail is written.\" elif $p.firstBody == null then \"The text of the first mail to \\($p | named) was not found, so no follow-up mail is written.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: ($P | map(del(.addresses)))} end end end; result | .recipients // []"
       },
       "llm_config": null,
       "retry": false,
@@ -2733,7 +2930,7 @@
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "Hands the saved record, the recipients and days that were handed in and the call to action to mails as ONE JSON object, every backtick written as \\u0060. It reads nothing and calls nothing."
+          "description": "Hands the saved record, the recipients and days that were handed in the call to action, the campaign and the run to mails as ONE JSON object, every backtick written as \\u0060. It reads nothing and calls nothing."
         }
       },
       "inputs": [
@@ -2758,6 +2955,16 @@
           "title": "callToAction",
           "type": "string",
           "default": ""
+        },
+        {
+          "title": "campaignId",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string",
+          "default": ""
         }
       ],
       "outputs": [
@@ -2771,7 +2978,7 @@
       ],
       "input_mapping": {},
       "output_mapping": {},
-      "template": "{\"type\": {{ type | tojson | replace('`', '\\\\u0060') }}, \"data\": {{ data | tojson | replace('`', '\\\\u0060') }}, \"recipients\": {{ recipients | tojson | replace('`', '\\\\u0060') }}, \"days\": {{ followUpDays | tojson | replace('`', '\\\\u0060') }}, \"callToAction\": {{ callToAction | tojson | replace('`', '\\\\u0060') }}}",
+      "template": "{\"type\": {{ type | tojson | replace('`', '\\\\u0060') }}, \"data\": {{ data | tojson | replace('`', '\\\\u0060') }}, \"recipients\": {{ recipients | tojson | replace('`', '\\\\u0060') }}, \"days\": {{ followUpDays | tojson | replace('`', '\\\\u0060') }}, \"callToAction\": {{ callToAction | tojson | replace('`', '\\\\u0060') }}, \"campaignId\": {{ campaignId | tojson | replace('`', '\\\\u0060') }}, \"runId\": {{ agent_run_id | tojson | replace('`', '\\\\u0060') }}}",
       "component_plugin_name": "NodesPlugin",
       "component_plugin_version": "26.1.0"
     },
@@ -2783,7 +2990,7 @@
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "Checks the saved follow-up mails against the recipients and the days that were handed in, and answers them in the order of the days and, within a day, of the recipients, each with the contact, name, address and company of its recipient as handed in. It refuses, in this order: a record of another kind; mail by mail, one that is no mail or has no subject or text, one for a recipient who was not handed in or with another address or name than that recipient's, one for a day that was not entered, a second mail for the same recipient and day, one without the call to action in its text, one with the text of another mail (the filing would make them one); then a recipient and day without a mail. The answer is the mails or the sentence the run fails with, before anything is filed or shown for review."
+          "description": "Checks the saved follow-up mails against the recipients and the days that were handed in, and answers them in the order of the days and, within a day, of the recipients, each with the contact, name, address and company of its recipient as handed in. It refuses, in this order: a record of another kind; a record that does not name the campaign and the run of this run; mail by mail, one that is no mail or has no subject or text, one for a recipient who was not handed in or with another address or name than that recipient's, one for a day that was not entered, a second mail for the same recipient and day, one without the call to action in its text, one with the text of another mail (the filing would make them one); then a recipient and day without a mail. The answer is the mails or the sentence the run fails with, before anything is filed or shown for review."
         }
       },
       "inputs": [
@@ -2846,9 +3053,9 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def lower: if type == \"string\" then (jstrim | ascii_downcase) else \"\" end; def same($a; $b): ($a | oneline) == ($b | oneline); def result: .recipients as $R | .days as $days | (.callToAction | trimmed) as $cta | if .type != \"@cinatra-ai/campaigns:email-followup-bundle\" or (.data | type) != \"object\" or (.data.draftedEmails | type) != \"array\" or $cta == null or ($R | type) != \"array\" or ($R | length) == 0 then {sentence: \"The saved follow-up mails of this run are not a list of mails, so nothing is shown for review.\"} else .data.draftedEmails as $M | (first(range(0; $M | length) as $i | $M[$i] as $x | \"Follow-up mail \\($i + 1)\" as $who | if ($x | type) != \"object\" or ($x.subject | trimmed) == null or ($x.body | trimmed) == null then $who + \" of this run has no subject or no text, so nothing is shown for review.\" else ($x.recipientId | trimmed) as $id | (first($R[] | select($id != null and .recipientId == $id)) // null) as $r | if $r == null then $who + \" of this run is for a recipient who was not handed in, so nothing is shown for review.\" elif ($x.recipientEmail != null and ($x.recipientEmail | lower) != ($r.email | lower)) or ($x.recipientName != null and (($x.recipientName | type) != \"string\" or (same($x.recipientName; $r.name) | not))) then $who + \" of this run names another person or address than its recipient, \\($r | named), so nothing is shown for review.\" elif any($days[]; . == $x.followUpDay) | not then $who + \" of this run, for \\($r | named), is for a day that was not entered, so nothing is shown for review.\" elif any($M[0:$i][]; (.recipientId | trimmed) == $id and .followUpDay == $x.followUpDay) then \"There is more than one follow-up mail for \\($r | named) on day \\($x.followUpDay), so nothing is shown for review.\" elif ($x.body | index($cta)) == null then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) does not carry the call to action, so nothing is shown for review.\" elif any($M[0:$i][]; (.body | jstrim) == ($x.body | jstrim)) then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) has the same text as another mail, so nothing is shown for review.\" else empty end end) // null) as $s | if $s != null then {sentence: $s} else [$days[] as $day | $R[] as $r | {day: $day, r: $r, x: (first($M[] | select((.recipientId | trimmed) == $r.recipientId and .followUpDay == $day)) // null)}] as $all | (first($all[] | select(.x == null)) // null) as $miss | if $miss != null then {sentence: \"There is no follow-up mail for \\($miss.r | named) on day \\($miss.day), so nothing is shown for review.\"} else {verdict: \"ok\", followUpMails: ($all | map({recipientId: .r.recipientId, contactId: .r.recipientId, recipientName: (.r.name // \"\"), recipientEmail: .r.email, recipientCompany: (.r.company // \"\"), subject: (.x.subject | jstrim), body: .x.body, followUpDay: .day}))} end end end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
-        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def lower: if type == \"string\" then (jstrim | ascii_downcase) else \"\" end; def same($a; $b): ($a | oneline) == ($b | oneline); def result: .recipients as $R | .days as $days | (.callToAction | trimmed) as $cta | if .type != \"@cinatra-ai/campaigns:email-followup-bundle\" or (.data | type) != \"object\" or (.data.draftedEmails | type) != \"array\" or $cta == null or ($R | type) != \"array\" or ($R | length) == 0 then {sentence: \"The saved follow-up mails of this run are not a list of mails, so nothing is shown for review.\"} else .data.draftedEmails as $M | (first(range(0; $M | length) as $i | $M[$i] as $x | \"Follow-up mail \\($i + 1)\" as $who | if ($x | type) != \"object\" or ($x.subject | trimmed) == null or ($x.body | trimmed) == null then $who + \" of this run has no subject or no text, so nothing is shown for review.\" else ($x.recipientId | trimmed) as $id | (first($R[] | select($id != null and .recipientId == $id)) // null) as $r | if $r == null then $who + \" of this run is for a recipient who was not handed in, so nothing is shown for review.\" elif ($x.recipientEmail != null and ($x.recipientEmail | lower) != ($r.email | lower)) or ($x.recipientName != null and (($x.recipientName | type) != \"string\" or (same($x.recipientName; $r.name) | not))) then $who + \" of this run names another person or address than its recipient, \\($r | named), so nothing is shown for review.\" elif any($days[]; . == $x.followUpDay) | not then $who + \" of this run, for \\($r | named), is for a day that was not entered, so nothing is shown for review.\" elif any($M[0:$i][]; (.recipientId | trimmed) == $id and .followUpDay == $x.followUpDay) then \"There is more than one follow-up mail for \\($r | named) on day \\($x.followUpDay), so nothing is shown for review.\" elif ($x.body | index($cta)) == null then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) does not carry the call to action, so nothing is shown for review.\" elif any($M[0:$i][]; (.body | jstrim) == ($x.body | jstrim)) then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) has the same text as another mail, so nothing is shown for review.\" else empty end end) // null) as $s | if $s != null then {sentence: $s} else [$days[] as $day | $R[] as $r | {day: $day, r: $r, x: (first($M[] | select((.recipientId | trimmed) == $r.recipientId and .followUpDay == $day)) // null)}] as $all | (first($all[] | select(.x == null)) // null) as $miss | if $miss != null then {sentence: \"There is no follow-up mail for \\($miss.r | named) on day \\($miss.day), so nothing is shown for review.\"} else {verdict: \"ok\", followUpMails: ($all | map({recipientId: .r.recipientId, contactId: .r.recipientId, recipientName: (.r.name // \"\"), recipientEmail: .r.email, recipientCompany: (.r.company // \"\"), subject: (.x.subject | jstrim), body: .x.body, followUpDay: .day}))} end end end; result | .sentence // \"\"",
-        "followUpMails": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def lower: if type == \"string\" then (jstrim | ascii_downcase) else \"\" end; def same($a; $b): ($a | oneline) == ($b | oneline); def result: .recipients as $R | .days as $days | (.callToAction | trimmed) as $cta | if .type != \"@cinatra-ai/campaigns:email-followup-bundle\" or (.data | type) != \"object\" or (.data.draftedEmails | type) != \"array\" or $cta == null or ($R | type) != \"array\" or ($R | length) == 0 then {sentence: \"The saved follow-up mails of this run are not a list of mails, so nothing is shown for review.\"} else .data.draftedEmails as $M | (first(range(0; $M | length) as $i | $M[$i] as $x | \"Follow-up mail \\($i + 1)\" as $who | if ($x | type) != \"object\" or ($x.subject | trimmed) == null or ($x.body | trimmed) == null then $who + \" of this run has no subject or no text, so nothing is shown for review.\" else ($x.recipientId | trimmed) as $id | (first($R[] | select($id != null and .recipientId == $id)) // null) as $r | if $r == null then $who + \" of this run is for a recipient who was not handed in, so nothing is shown for review.\" elif ($x.recipientEmail != null and ($x.recipientEmail | lower) != ($r.email | lower)) or ($x.recipientName != null and (($x.recipientName | type) != \"string\" or (same($x.recipientName; $r.name) | not))) then $who + \" of this run names another person or address than its recipient, \\($r | named), so nothing is shown for review.\" elif any($days[]; . == $x.followUpDay) | not then $who + \" of this run, for \\($r | named), is for a day that was not entered, so nothing is shown for review.\" elif any($M[0:$i][]; (.recipientId | trimmed) == $id and .followUpDay == $x.followUpDay) then \"There is more than one follow-up mail for \\($r | named) on day \\($x.followUpDay), so nothing is shown for review.\" elif ($x.body | index($cta)) == null then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) does not carry the call to action, so nothing is shown for review.\" elif any($M[0:$i][]; (.body | jstrim) == ($x.body | jstrim)) then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) has the same text as another mail, so nothing is shown for review.\" else empty end end) // null) as $s | if $s != null then {sentence: $s} else [$days[] as $day | $R[] as $r | {day: $day, r: $r, x: (first($M[] | select((.recipientId | trimmed) == $r.recipientId and .followUpDay == $day)) // null)}] as $all | (first($all[] | select(.x == null)) // null) as $miss | if $miss != null then {sentence: \"There is no follow-up mail for \\($miss.r | named) on day \\($miss.day), so nothing is shown for review.\"} else {verdict: \"ok\", followUpMails: ($all | map({recipientId: .r.recipientId, contactId: .r.recipientId, recipientName: (.r.name // \"\"), recipientEmail: .r.email, recipientCompany: (.r.company // \"\"), subject: (.x.subject | jstrim), body: .x.body, followUpDay: .day}))} end end end; result | .followUpMails // []"
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def lower: if type == \"string\" then (jstrim | ascii_downcase) else \"\" end; def same($a; $b): ($a | oneline) == ($b | oneline); def result: .recipients as $R | .days as $days | (.callToAction | trimmed) as $cta | if .type != \"@cinatra-ai/campaigns:email-followup-bundle\" or (.data | type) != \"object\" or (.data.draftedEmails | type) != \"array\" or $cta == null or ($R | type) != \"array\" or ($R | length) == 0 then {sentence: \"The saved follow-up mails of this run are not a list of mails, so nothing is shown for review.\"} elif (.campaignId | trimmed) == null or (.runId | trimmed) == null or (.data.campaignId | trimmed) != (.campaignId | trimmed) or (.data.cinatra_agent_run_id | trimmed) != (.runId | trimmed) then {sentence: \"The saved follow-up mails belong to another campaign or another run, so nothing is shown for review.\"} else .data.draftedEmails as $M | (first(range(0; $M | length) as $i | $M[$i] as $x | \"Follow-up mail \\($i + 1)\" as $who | if ($x | type) != \"object\" or ($x.subject | trimmed) == null or ($x.body | trimmed) == null then $who + \" of this run has no subject or no text, so nothing is shown for review.\" else ($x.recipientId | trimmed) as $id | (first($R[] | select($id != null and .recipientId == $id)) // null) as $r | if $r == null then $who + \" of this run is for a recipient who was not handed in, so nothing is shown for review.\" elif ($x.recipientEmail != null and ($x.recipientEmail | lower) != ($r.email | lower)) or ($x.recipientName != null and (($x.recipientName | type) != \"string\" or (same($x.recipientName; $r.name) | not))) then $who + \" of this run names another person or address than its recipient, \\($r | named), so nothing is shown for review.\" elif any($days[]; . == $x.followUpDay) | not then $who + \" of this run, for \\($r | named), is for a day that was not entered, so nothing is shown for review.\" elif any($M[0:$i][]; (.recipientId | trimmed) == $id and .followUpDay == $x.followUpDay) then \"There is more than one follow-up mail for \\($r | named) on day \\($x.followUpDay), so nothing is shown for review.\" elif ($x.body | index($cta)) == null then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) does not carry the call to action, so nothing is shown for review.\" elif any($M[0:$i][]; (.body | jstrim) == ($x.body | jstrim)) then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) has the same text as another mail, so nothing is shown for review.\" else empty end end) // null) as $s | if $s != null then {sentence: $s} else [$days[] as $day | $R[] as $r | {day: $day, r: $r, x: (first($M[] | select((.recipientId | trimmed) == $r.recipientId and .followUpDay == $day)) // null)}] as $all | (first($all[] | select(.x == null)) // null) as $miss | if $miss != null then {sentence: \"There is no follow-up mail for \\($miss.r | named) on day \\($miss.day), so nothing is shown for review.\"} else {verdict: \"ok\", followUpMails: ($all | map({recipientId: .r.recipientId, contactId: .r.recipientId, recipientName: (.r.name // \"\"), recipientEmail: .r.email, recipientCompany: (.r.company // \"\"), subject: (.x.subject | jstrim), body: .x.body, followUpDay: .day}))} end end end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
+        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def lower: if type == \"string\" then (jstrim | ascii_downcase) else \"\" end; def same($a; $b): ($a | oneline) == ($b | oneline); def result: .recipients as $R | .days as $days | (.callToAction | trimmed) as $cta | if .type != \"@cinatra-ai/campaigns:email-followup-bundle\" or (.data | type) != \"object\" or (.data.draftedEmails | type) != \"array\" or $cta == null or ($R | type) != \"array\" or ($R | length) == 0 then {sentence: \"The saved follow-up mails of this run are not a list of mails, so nothing is shown for review.\"} elif (.campaignId | trimmed) == null or (.runId | trimmed) == null or (.data.campaignId | trimmed) != (.campaignId | trimmed) or (.data.cinatra_agent_run_id | trimmed) != (.runId | trimmed) then {sentence: \"The saved follow-up mails belong to another campaign or another run, so nothing is shown for review.\"} else .data.draftedEmails as $M | (first(range(0; $M | length) as $i | $M[$i] as $x | \"Follow-up mail \\($i + 1)\" as $who | if ($x | type) != \"object\" or ($x.subject | trimmed) == null or ($x.body | trimmed) == null then $who + \" of this run has no subject or no text, so nothing is shown for review.\" else ($x.recipientId | trimmed) as $id | (first($R[] | select($id != null and .recipientId == $id)) // null) as $r | if $r == null then $who + \" of this run is for a recipient who was not handed in, so nothing is shown for review.\" elif ($x.recipientEmail != null and ($x.recipientEmail | lower) != ($r.email | lower)) or ($x.recipientName != null and (($x.recipientName | type) != \"string\" or (same($x.recipientName; $r.name) | not))) then $who + \" of this run names another person or address than its recipient, \\($r | named), so nothing is shown for review.\" elif any($days[]; . == $x.followUpDay) | not then $who + \" of this run, for \\($r | named), is for a day that was not entered, so nothing is shown for review.\" elif any($M[0:$i][]; (.recipientId | trimmed) == $id and .followUpDay == $x.followUpDay) then \"There is more than one follow-up mail for \\($r | named) on day \\($x.followUpDay), so nothing is shown for review.\" elif ($x.body | index($cta)) == null then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) does not carry the call to action, so nothing is shown for review.\" elif any($M[0:$i][]; (.body | jstrim) == ($x.body | jstrim)) then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) has the same text as another mail, so nothing is shown for review.\" else empty end end) // null) as $s | if $s != null then {sentence: $s} else [$days[] as $day | $R[] as $r | {day: $day, r: $r, x: (first($M[] | select((.recipientId | trimmed) == $r.recipientId and .followUpDay == $day)) // null)}] as $all | (first($all[] | select(.x == null)) // null) as $miss | if $miss != null then {sentence: \"There is no follow-up mail for \\($miss.r | named) on day \\($miss.day), so nothing is shown for review.\"} else {verdict: \"ok\", followUpMails: ($all | map({recipientId: .r.recipientId, contactId: .r.recipientId, recipientName: (.r.name // \"\"), recipientEmail: .r.email, recipientCompany: (.r.company // \"\"), subject: (.x.subject | jstrim), body: .x.body, followUpDay: .day}))} end end end; result | .sentence // \"\"",
+        "followUpMails": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def lower: if type == \"string\" then (jstrim | ascii_downcase) else \"\" end; def same($a; $b): ($a | oneline) == ($b | oneline); def result: .recipients as $R | .days as $days | (.callToAction | trimmed) as $cta | if .type != \"@cinatra-ai/campaigns:email-followup-bundle\" or (.data | type) != \"object\" or (.data.draftedEmails | type) != \"array\" or $cta == null or ($R | type) != \"array\" or ($R | length) == 0 then {sentence: \"The saved follow-up mails of this run are not a list of mails, so nothing is shown for review.\"} elif (.campaignId | trimmed) == null or (.runId | trimmed) == null or (.data.campaignId | trimmed) != (.campaignId | trimmed) or (.data.cinatra_agent_run_id | trimmed) != (.runId | trimmed) then {sentence: \"The saved follow-up mails belong to another campaign or another run, so nothing is shown for review.\"} else .data.draftedEmails as $M | (first(range(0; $M | length) as $i | $M[$i] as $x | \"Follow-up mail \\($i + 1)\" as $who | if ($x | type) != \"object\" or ($x.subject | trimmed) == null or ($x.body | trimmed) == null then $who + \" of this run has no subject or no text, so nothing is shown for review.\" else ($x.recipientId | trimmed) as $id | (first($R[] | select($id != null and .recipientId == $id)) // null) as $r | if $r == null then $who + \" of this run is for a recipient who was not handed in, so nothing is shown for review.\" elif ($x.recipientEmail != null and ($x.recipientEmail | lower) != ($r.email | lower)) or ($x.recipientName != null and (($x.recipientName | type) != \"string\" or (same($x.recipientName; $r.name) | not))) then $who + \" of this run names another person or address than its recipient, \\($r | named), so nothing is shown for review.\" elif any($days[]; . == $x.followUpDay) | not then $who + \" of this run, for \\($r | named), is for a day that was not entered, so nothing is shown for review.\" elif any($M[0:$i][]; (.recipientId | trimmed) == $id and .followUpDay == $x.followUpDay) then \"There is more than one follow-up mail for \\($r | named) on day \\($x.followUpDay), so nothing is shown for review.\" elif ($x.body | index($cta)) == null then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) does not carry the call to action, so nothing is shown for review.\" elif any($M[0:$i][]; (.body | jstrim) == ($x.body | jstrim)) then \"The follow-up mail for \\($r | named) on day \\($x.followUpDay) has the same text as another mail, so nothing is shown for review.\" else empty end end) // null) as $s | if $s != null then {sentence: $s} else [$days[] as $day | $R[] as $r | {day: $day, r: $r, x: (first($M[] | select((.recipientId | trimmed) == $r.recipientId and .followUpDay == $day)) // null)}] as $all | (first($all[] | select(.x == null)) // null) as $miss | if $miss != null then {sentence: \"There is no follow-up mail for \\($miss.r | named) on day \\($miss.day), so nothing is shown for review.\"} else {verdict: \"ok\", followUpMails: ($all | map({recipientId: .r.recipientId, contactId: .r.recipientId, recipientName: (.r.name // \"\"), recipientEmail: .r.email, recipientCompany: (.r.company // \"\"), subject: (.x.subject | jstrim), body: .x.body, followUpDay: .day}))} end end end; result | .followUpMails // []"
       },
       "llm_config": null,
       "retry": false,
@@ -3055,6 +3262,175 @@
           "requiresApproval": false,
           "publishes": false,
           "description": "The host files the text of each follow-up mail as its own mail text, titled by its subject, in the order of the mails, and answers for each the artifact revision with the contact, name, address, subject and day of the same mail. The revisions are what the review shows. Filing inside Cinatra is no external write."
+        }
+      }
+    },
+    "filed_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "filed_wrap",
+      "name": "Hand the filed mails and the review's targets to their check",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Hands the filed revisions, the targets of the review as text and the mails to filed as ONE JSON object, every backtick written as \\u0060. It reads nothing and calls nothing."
+        }
+      },
+      "inputs": [
+        {
+          "title": "artifacts",
+          "default": null
+        },
+        {
+          "title": "reviewTargets",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "followUpMails",
+          "default": null
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{\"artifacts\": {{ artifacts | tojson | replace('`', '\\\\u0060') }}, \"targets\": {{ reviewTargets | tojson | replace('`', '\\\\u0060') }}, \"mails\": {{ followUpMails | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "filed": {
+      "component_type": "PluginExtractNode",
+      "id": "filed",
+      "name": "Check that every filed mail is up for review exactly once",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Answers ok when the filing answered one revision for each mail, in the order of the mails and with the contact and day of its mail, and the targets of the review name every one of these revisions exactly once and nothing else. Every other answer is refused with a sentence before the review opens. It reads nothing."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The filed follow-up mails could not be checked, so nothing is shown for review."
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def result: .artifacts as $A | .mails as $M | [.targets | if type == \"string\" then (try fromjson catch null) else null end] | .[0] as $T | if ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is shown for review.\"} elif ($T | type) != \"array\" or (all($T[]; type == \"object\") | not) or ([$T[] | [.artifactId, .representationRevisionId]] | sort) != ([$A[] | [.artifactId, .representationRevisionId]] | sort) then {sentence: \"The filed follow-up mails are not all up for review exactly once, so nothing is shown for review.\"} else {verdict: \"ok\"} end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
+        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def result: .artifacts as $A | .mails as $M | [.targets | if type == \"string\" then (try fromjson catch null) else null end] | .[0] as $T | if ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is shown for review.\"} elif ($T | type) != \"array\" or (all($T[]; type == \"object\") | not) or ([$T[] | [.artifactId, .representationRevisionId]] | sort) != ([$A[] | [.artifactId, .representationRevisionId]] | sort) then {sentence: \"The filed follow-up mails are not all up for review exactly once, so nothing is shown for review.\"} else {verdict: \"ok\"} end; result | .sentence // \"\""
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "filed_branch": {
+      "component_type": "BranchingNode",
+      "id": "filed_branch",
+      "name": "Open the review only when it shows every filed mail",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "ok goes on to review_mails; every other verdict goes to filed_refuse, which fails the run with the sentence of filed."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "ok"
+      ],
+      "mapping": {
+        "ok": "ok"
+      }
+    },
+    "filed_refuse": {
+      "component_type": "ApiNode",
+      "id": "filed_refuse",
+      "name": "Fail the run with the sentence of filed",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "{{ sentence }}"
+        },
+        "agent_run_id": "{{ agent_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The filed follow-up mails could not be checked, so nothing is shown for review."
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Calls the application's run_refuse with the sentence of filed, so this step fails and the run ends as failed with that sentence. It reads and writes nothing."
+        }
+      }
+    },
+    "filed_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "filed_refused",
+      "name": "The filed mails are not all up for review",
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The filed follow-up mails could not be checked, so nothing is shown for review."
+        }
+      ],
+      "message": "{{ sentence }}",
+      "metadata": {
+        "cinatra": {
+          "purpose": "plain-language-ending-of-a-refusal",
+          "description": "Reached only if the run_refuse step before it does not fail the run: the same sentence as the closing message, then the end."
         }
       }
     },

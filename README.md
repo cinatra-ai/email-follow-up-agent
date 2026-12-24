@@ -8,7 +8,7 @@ Write the follow-up mails of an email outreach campaign: one mail for each recip
 
 **Limit.** One campaign can have at most 50 follow-up mails, for example 25 recipients on 2 days or 16 on 3. More are refused before any mail is written.
 
-**Review.** The application opens its own review of each mail while the run waits. With several mails the run gets the answer of the last review only: when that is a decline, or an approval of a mail that was written again, the run hands nothing on. A mail declined earlier in the same review is not seen by this agent.
+**Review.** The application opens its own review of each mail while the run waits. With several mails the run gets the answer of the last review only: when that is a decline, or an approval of a mail that was written again, the run hands nothing on. A mail declined or written again earlier in the same review is not seen by this agent and stays in the bundle; the application's publish check refuses a send in the same run after a decline.
 
 **Result.** One bundle for each follow-up day, in the form the delivery agent reads: the mails, the filed revision of each, the recipient list and the call to action.
 

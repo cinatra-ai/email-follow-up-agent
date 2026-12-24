@@ -169,9 +169,16 @@ const written = (inputs) => inputs.recipients.flatMap((r) => inputs.followUpDays
 
 const approve = (targets) => JSON.stringify({ approved: true, review: { envelopeVersion: 1, decision: "approved", reviewTaskId: "t", comment: null, targets } });
 
-/** One run. `change` alters the saved mails; `answer` is the review's answer for the review targets. */
-function run(c, { change = (mails) => mails, answer = (targets) => approve(targets.slice(-1)) } = {}) {
-  const log = { modelCalls: [], filed: [], reviews: [], sentence: null };
+const reject = (targets) => JSON.stringify({ review: { envelopeVersion: 1, decision: "rejected", reviewTaskId: "t", comment: null, targets } });
+
+/**
+ * One run. `change` alters the saved mails, `record` the saved record around
+ * them, `filing` the answer of the filing. The reviewer decides on each review
+ * target on its own (`decide`: true approves it), and the run gets the answer of
+ * the last decision, as the application hands it on; `answer` replaces that text.
+ */
+function run(c, { change = (mails) => mails, record = (data) => data, filing = (a) => a, decide = () => true, answer } = {}) {
+  const log = { modelCalls: [], filed: [], reviews: [], approved: [], sentence: null };
   let saved;
   const host = (tool, input) => {
     if (tool === "run_refuse") {
@@ -191,18 +198,26 @@ function run(c, { change = (mails) => mails, answer = (targets) => approve(targe
         artifactId: `mail-${i + 1}`, representationRevisionId: `rev-${i + 1}`, deduped: false,
         ...Object.fromEntries(input.memberEchoFields.map((f) => [f, m[f]])),
       }));
-      return { artifacts, reviewTargets: JSON.stringify(artifacts.map(({ artifactId, representationRevisionId }) => ({ artifactId, representationRevisionId }))) };
+      return filing({ artifacts, reviewTargets: JSON.stringify(artifacts.map(({ artifactId, representationRevisionId }) => ({ artifactId, representationRevisionId }))) });
     }
     throw new Error(`the flow calls ${tool}`);
   };
   const model = (body, inputs) => {
     log.modelCalls.push({ body, inputs });
-    saved = { type: "@cinatra-ai/campaigns:email-followup-bundle", data: { campaignId: inputs.campaignId, draftedEmails: change(written(inputs)) } };
+    saved = { type: "@cinatra-ai/campaigns:email-followup-bundle", data: record({ cinatra_agent_run_id: inputs.agent_run_id, campaignId: inputs.campaignId, draftedEmails: change(written(inputs)) }) };
     return { followupBundleRef: SAVED_REF };
   };
   const review = (node, inputs) => {
     log.reviews.push({ node, inputs });
-    return answer(JSON.parse(inputs.reviewTargets));
+    const targets = JSON.parse(inputs.reviewTargets);
+    if (answer) return answer(targets);
+    let last = "";
+    targets.forEach((target, i) => {
+      const yes = decide(target, i);
+      if (yes) log.approved.push(target);
+      last = (yes ? approve : reject)([target]);
+    });
+    return last;
   };
   try {
     const given = Object.fromEntries(Object.entries(c.start).map(([k, v]) => [`start.${k}`, v]));
@@ -285,6 +300,40 @@ test("only a person whose first mail was handed to the mail connector gets follo
   assert.deepEqual(r.outputs.followUpBundles.map((b) => b.emailBodies.map((x) => x.contactId)), [["c-1", "c-3"], ["c-1", "c-3"]]);
 });
 
+test("a used send item counts only for the revision that was released", () => {
+  const c = campaign();
+  c.start.sendItems[1].representationRevisionId = "first-rev-2-old";
+  assert.deepEqual(run(c).outputs.followUpBundles.map((b) => b.emailBodies.map((x) => x.contactId)), [["c-1", "c-3"], ["c-1", "c-3"]]);
+  c.start.sendItems.forEach((i) => { delete i.representationRevisionId; });
+  c.start.emailBodies.forEach((b) => { delete b.representationRevisionId; });
+  refusedBeforeReview(run(c), /None of the first mails/);
+});
+
+test("a first mail released to another address than its contact's ends the run before any mail is written", () => {
+  const cases = [
+    ["the address of another recipient", (c) => { c.start.emailBodies[0].recipientEmail = "ben@example.com"; }],
+    ["an address nobody has", (c) => { c.start.emailBodies[0].recipientEmail = "eve@example.com"; }],
+    ["only the first mail's draft has the address", (c) => { c.list.data.confirmedRecipients = PEOPLE.map((p, i) => (i ? p : { ...p, email: "" })); c.start.emailBodies[0].recipientEmail = "eve@example.com"; }],
+    ["only the recipient list has the address", (c) => { c.first.data.drafts[0].recipientEmail = ""; c.start.emailBodies[0].recipientEmail = "eve@example.com"; }],
+    ["the list has another address than the draft", (c) => { c.list.data.confirmedRecipients = PEOPLE.map((p, i) => (i ? p : { ...p, email: "eve@example.com" })); }],
+    ["no address to compare with", (c) => { c.list.data.confirmedRecipients = PEOPLE.slice(1); c.first.data.drafts[0].recipientEmail = ""; }],
+  ];
+  for (const [what, breakIt] of cases) {
+    const c = campaign();
+    breakIt(c);
+    const r = run(c);
+    refusedBeforeReview(r, /The first mail to Ada Lovelace was released to another address than/, what);
+    assert.equal(r.modelCalls.length, 0, `${what}: the drafting step ran`);
+  }
+});
+
+test("a contact whose address is only in the draft or only in the list goes on", () => {
+  const c = campaign();
+  c.first.data.drafts[0].recipientEmail = "";
+  c.list.data.confirmedRecipients = PEOPLE.map((p, i) => (i === 1 ? { ...p, email: "" } : p));
+  assert.equal(run(c).filed[0].members.length, 6);
+});
+
 // ---- the limit of 50 mails, before anything is written ----
 
 test("more than 50 mails are refused with a sentence before any mail is written", () => {
@@ -346,6 +395,17 @@ for (const [what, change, words] of [
   });
 }
 
+for (const [what, record] of [
+  ["another campaign", (d) => ({ ...d, campaignId: "campaign-2" })],
+  ["no campaign", ({ campaignId, ...d }) => d],
+  ["another run", (d) => ({ ...d, cinatra_agent_run_id: "run-0" })],
+  ["no run", ({ cinatra_agent_run_id, ...d }) => d],
+]) {
+  test(`a saved record of ${what} ends the run before the review`, () => {
+    refusedBeforeReview(run(campaign(), { record }), /belong to another campaign or another run/, what);
+  });
+}
+
 test("a long or strange name keeps the refusal's sentence one the host repeats", () => {
   const people = PEOPLE.map((p) => ({ ...p }));
   people[0].name = "/etc/passwd/x\n" + "x".repeat(300);
@@ -387,7 +447,7 @@ test("the run waits at the application's review of all filed mails, and no road 
 test("only an approval of the revisions this run filed hands anything on", () => {
   const target = (artifactId, representationRevisionId) => [{ artifactId, representationRevisionId }];
   const cases = [
-    ["a rejection", (t) => JSON.stringify({ review: { envelopeVersion: 1, decision: "rejected", reviewTaskId: "t", comment: null, targets: t.slice(-1) } }), /was not approved/],
+    ["a rejection", (t) => reject(t.slice(-1)), /was not approved/],
     ["no answer", () => "", /was not approved/],
     ["a plain word", () => "yes", /was not approved/],
     ["approved without a review", () => JSON.stringify({ approved: true }), /was not approved/],
@@ -403,11 +463,34 @@ test("only an approval of the revisions this run filed hands anything on", () =>
   }
 });
 
-test("the handed-on revisions are exactly the reviewed ones", () => {
+test("the handed-on revisions are exactly the ones the reviewer approved, one decision for each mail", () => {
   const r = run(campaign());
+  assert.equal(r.approved.length, 6);
   const handedOn = r.outputs.followUpBundles.flatMap((b) => b.emailBodies.map(({ artifactId, representationRevisionId }) => ({ artifactId, representationRevisionId })));
-  assert.deepEqual(handedOn, JSON.parse(r.reviews[0].inputs.reviewTargets));
+  assert.deepEqual(handedOn, r.approved);
+  const declined = run(campaign(), { decide: (_, i) => i !== 5 });
+  assert.equal(declined.outputs, null, "the last mail was declined and the run handed something on");
+  assert.match(declined.sentence, /was not approved/);
 });
+
+for (const [what, filing] of [
+  ["only one target for six filed mails", (a) => ({ ...a, reviewTargets: JSON.stringify(JSON.parse(a.reviewTargets).slice(0, 1)) })],
+  ["no target", (a) => ({ ...a, reviewTargets: "[]" })],
+  ["one target twice and one left out", (a) => { const x = JSON.parse(a.reviewTargets); x[5] = x[0]; return { ...a, reviewTargets: JSON.stringify(x) }; }],
+  ["a target twice beside all others", (a) => { const x = JSON.parse(a.reviewTargets); return { ...a, reviewTargets: JSON.stringify([...x, x[0]]) }; }],
+  ["another revision of a filed mail", (a) => { const x = JSON.parse(a.reviewTargets); x[2].representationRevisionId = "rev-3b"; return { ...a, reviewTargets: JSON.stringify(x) }; }],
+  ["targets that are no list", (a) => ({ ...a, reviewTargets: "none" })],
+  ["a mail that was not filed", (a) => ({ artifacts: a.artifacts.slice(0, 5), reviewTargets: JSON.stringify(JSON.parse(a.reviewTargets).slice(0, 5)) })],
+  ["a revision filed for another person's mail", (a) => ({ ...a, artifacts: a.artifacts.map((x, i) => (i === 0 ? { ...x, contactId: "c-2" } : x)) })],
+]) {
+  test(`${what}: the run ends before the review opens`, () => {
+    const r = run(campaign(), { filing });
+    assert.equal(r.outputs, null, "the run went on");
+    plain(r.sentence);
+    assert.match(r.sentence, /^The filed follow-up mails .* so nothing is shown for review\.$/);
+    assert.equal(r.reviews.length, 0, "the review opened");
+  });
+}
 
 test("the flow has no step that sends: it calls the application's reads, filing and refusal only", () => {
   const tools = new Set(Object.values(refs).filter((n) => n.component_type === "ApiNode").map((n) => n.data.tool).filter(Boolean));
