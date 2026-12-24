@@ -78,10 +78,12 @@ test("6a — the produced extension is a required artifact dependency", () => {
   assert.equal(edge.requirement, "required");
 });
 
-test("6a — a terminal binding resolves the declaration", () => {
-  const bound = bindings.filter((b) => b.binding.extension === EMAIL);
-  assert.equal(bound.length, 1);
-  assert.equal(bound[0].output, "followupDigest");
+test("6a — the filing step resolves the declaration, with no end-node binding beside it", () => {
+  const filing = Object.values(components).filter((c) => c?.data?.tool === "artifact_materialize");
+  assert.deepEqual(filing.map((c) => c.id), ["file_mails"]);
+  assert.equal(filing[0].data.input.extension, EMAIL);
+  assert.equal(filing[0].data.input.objectTypeId, BODY);
+  assert.deepEqual(bindings, []);
 });
 
 test("6d — the campaign is a visible pick, since no flow supplies it", () => {
