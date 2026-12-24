@@ -96,7 +96,7 @@ function run(followUpDays) {
   const out = readDays(followUpDays);
   const branch = branchOf(refs.cadence_branch, out.verdict);
   return branch === "ok"
-    ? { branch, next: "plan", days: out.days }
+    ? { branch, next: "read_first_mails", days: out.days }
     : { branch, next: "cadence_refuse", sentence: out.sentence };
 }
 
@@ -153,7 +153,7 @@ test("no step names a screen binding", () => {
 // ---- numbers and text lines are read the same way ----
 
 test("numbers pass unchanged", () => {
-  assert.deepEqual(run([3, 7, 14]), { branch: "ok", next: "plan", days: [3, 7, 14] });
+  assert.deepEqual(run([3, 7, 14]), { branch: "ok", next: "read_first_mails", days: [3, 7, 14] });
   assert.deepEqual(run([1]).days, [1]);
   assert.deepEqual(run([30]).days, [30]);
   assert.deepEqual(run([14, 3, 7]).days, [3, 7, 14], "the days are in ascending order");
@@ -161,7 +161,7 @@ test("numbers pass unchanged", () => {
 });
 
 test("text lines become the same numbers", () => {
-  assert.deepEqual(run(["3", "7", "14"]), { branch: "ok", next: "plan", days: [3, 7, 14] });
+  assert.deepEqual(run(["3", "7", "14"]), { branch: "ok", next: "read_first_mails", days: [3, 7, 14] });
   assert.deepEqual(run([" 7 ", "\t14" + NBSP]).days, [7, 14], "surrounding blanks are cut");
   assert.deepEqual(run(["007", "30", "1"]).days, [1, 7, 30], "leading zeros are digits");
   assert.deepEqual(run([3, "7", 14]).days, [3, 7, 14], "a list may mix both forms");
@@ -274,7 +274,7 @@ test("a refusal ends the run before any draft is made", () => {
   assert.deepEqual(nextOf("start"), ["cadence_wrap"]);
   assert.deepEqual(nextOf("cadence_wrap"), ["cadence_days"]);
   assert.deepEqual(nextOf("cadence_days"), ["cadence_branch"]);
-  assert.deepEqual(nextOf("cadence_branch", "ok"), ["plan"]);
+  assert.deepEqual(nextOf("cadence_branch", "ok"), ["read_first_mails"]);
   assert.deepEqual(nextOf("cadence_branch", "default"), ["cadence_refuse"]);
   assert.deepEqual(nextOf("cadence_refuse"), ["cadence_refused"]);
   assert.deepEqual(nextOf("cadence_refused"), ["end"]);
@@ -289,7 +289,7 @@ test("a refusal ends the run before any draft is made", () => {
   assert.equal(seen.has("followup"), false, "the refusal leads on to the drafting step");
   // And only the checked plan of the mails leads to the drafting step.
   assert.deepEqual(controlEdges.filter((e) => e.to === "followup").map((e) => `${e.from}:${e.branch}`), ["plan_branch:ok"]);
-  assert.deepEqual(controlEdges.filter((e) => e.to === "plan").map((e) => `${e.from}:${e.branch}`), ["cadence_branch:ok"]);
+  assert.deepEqual(controlEdges.filter((e) => e.to === "read_first_mails").map((e) => `${e.from}:${e.branch}`), ["cadence_branch:ok"]);
 });
 
 test("the refusal fails the run with the sentence of the check", () => {
@@ -311,9 +311,9 @@ test("every step that reads the days gets whole numbers, and only from the check
     .filter(([id, node]) => id !== "start" && (node.inputs ?? []).some((i) => i.title === "followUpDays"))
     .map(([id]) => id)
     .sort();
-  assert.deepEqual(readers, ["cadence_wrap", "followup", "mails_wrap"]);
+  assert.deepEqual(readers, ["cadence_wrap", "followup", "mails_wrap", "plan_wrap"]);
   assert.deepEqual(sourcesInto("cadence_wrap", "followUpDays"), ["start.followUpDays"]);
-  for (const id of ["followup", "mails_wrap"]) {
+  for (const id of ["plan_wrap", "followup", "mails_wrap"]) {
     assert.deepEqual(sourcesInto(id, "followUpDays"), ["cadence_days.days"]);
   }
   assert.deepEqual(

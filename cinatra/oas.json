@@ -3,7 +3,7 @@
   "component_type": "Flow",
   "id": "email-follow-up-flow",
   "name": "Email Follow-up Agent",
-  "description": "Writes one follow-up mail for each recipient of a campaign and each follow-up day, and has a person review each one. It sends nothing. This version ends every run before it writes: the step that reads the first mails comes with the next version.",
+  "description": "Writes one follow-up mail for each recipient of a campaign and each follow-up day, and has a person review each one. It sends nothing.",
   "metadata": {
     "cinatra": {
       "type": "flow",
@@ -33,6 +33,71 @@
           "type": "integer"
         }
       }
+    },
+    {
+      "title": "confirmedRecipientsRef",
+      "type": "string",
+      "default": "",
+      "description": "The saved recipient list of the campaign, the one the first mails were written for. The calling agent hands it in."
+    },
+    {
+      "title": "approvedDraftBundleRef",
+      "type": "string",
+      "default": "",
+      "description": "The saved bundle of the first mails. The calling agent hands it in."
+    },
+    {
+      "title": "emailBodies",
+      "type": "array",
+      "default": [],
+      "description": "The first mails as they were released for sending: the artifact revision of each one and its contact, as the delivery agent is given them. The calling agent hands it in.",
+      "json_schema": {
+        "items": {
+          "type": "object",
+          "properties": {
+            "artifactId": {
+              "type": "string"
+            },
+            "representationRevisionId": {
+              "type": "string"
+            },
+            "contactId": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "sendItems",
+      "type": "array",
+      "default": [],
+      "description": "Which first mails were handed to the mail connector (used true). Only their recipients get follow-ups. The calling agent hands it in.",
+      "json_schema": {
+        "items": {
+          "type": "object",
+          "properties": {
+            "artifactId": {
+              "type": "string"
+            },
+            "representationRevisionId": {
+              "type": "string"
+            },
+            "used": {
+              "type": "boolean"
+            },
+            "usedAt": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "callToAction",
+      "type": "string",
+      "default": "",
+      "description": "The call to action of the campaign. Every follow-up mail carries it. The calling agent hands it in."
     },
     {
       "title": "agent_run_id",
@@ -153,6 +218,12 @@
     },
     {
       "$component_ref": "cadence_refused"
+    },
+    {
+      "$component_ref": "read_first_mails"
+    },
+    {
+      "$component_ref": "plan_wrap"
     },
     {
       "$component_ref": "plan"
@@ -278,11 +349,31 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "cadence_branch_ok_to_plan",
+      "name": "cadence_branch_ok_to_read_first_mails",
       "from_node": {
         "$component_ref": "cadence_branch"
       },
       "from_branch": "ok",
+      "to_node": {
+        "$component_ref": "read_first_mails"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "read_first_mails_to_plan_wrap",
+      "from_node": {
+        "$component_ref": "read_first_mails"
+      },
+      "to_node": {
+        "$component_ref": "plan_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "plan_wrap_to_plan",
+      "from_node": {
+        "$component_ref": "plan_wrap"
+      },
       "to_node": {
         "$component_ref": "plan"
       }
@@ -744,9 +835,129 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "cadence_wrap_to_plan_text",
+      "name": "start_to_read_first_mails_confirmedRecipientsRef",
       "source_node": {
-        "$component_ref": "cadence_wrap"
+        "$component_ref": "start"
+      },
+      "source_output": "confirmedRecipientsRef",
+      "destination_node": {
+        "$component_ref": "read_first_mails"
+      },
+      "destination_input": "confirmedRecipientsRef"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_read_first_mails_approvedDraftBundleRef",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "approvedDraftBundleRef",
+      "destination_node": {
+        "$component_ref": "read_first_mails"
+      },
+      "destination_input": "approvedDraftBundleRef"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_read_first_mails_emailBodies",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "emailBodies",
+      "destination_node": {
+        "$component_ref": "read_first_mails"
+      },
+      "destination_input": "emailBodies"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_read_first_mails_callToAction",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "callToAction",
+      "destination_node": {
+        "$component_ref": "read_first_mails"
+      },
+      "destination_input": "callToAction"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_read_first_mails_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "agent_run_id",
+      "destination_node": {
+        "$component_ref": "read_first_mails"
+      },
+      "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_first_mails_to_plan_wrap_recipients",
+      "source_node": {
+        "$component_ref": "read_first_mails"
+      },
+      "source_output": "recipients",
+      "destination_node": {
+        "$component_ref": "plan_wrap"
+      },
+      "destination_input": "recipients"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_first_mails_to_plan_wrap_emailBodies",
+      "source_node": {
+        "$component_ref": "read_first_mails"
+      },
+      "source_output": "emailBodies",
+      "destination_node": {
+        "$component_ref": "plan_wrap"
+      },
+      "destination_input": "emailBodies"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_first_mails_to_plan_wrap_contents",
+      "source_node": {
+        "$component_ref": "read_first_mails"
+      },
+      "source_output": "contents",
+      "destination_node": {
+        "$component_ref": "plan_wrap"
+      },
+      "destination_input": "contents"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_plan_wrap_sendItems",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "sendItems",
+      "destination_node": {
+        "$component_ref": "plan_wrap"
+      },
+      "destination_input": "sendItems"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "cadence_days_to_plan_wrap_followUpDays",
+      "source_node": {
+        "$component_ref": "cadence_days"
+      },
+      "source_output": "days",
+      "destination_node": {
+        "$component_ref": "plan_wrap"
+      },
+      "destination_input": "followUpDays"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "plan_wrap_to_plan_text",
+      "source_node": {
+        "$component_ref": "plan_wrap"
       },
       "source_output": "output",
       "destination_node": {
@@ -828,9 +1039,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "plan_to_followup_callToAction",
+      "name": "read_first_mails_to_followup_callToAction",
       "source_node": {
-        "$component_ref": "plan"
+        "$component_ref": "read_first_mails"
       },
       "source_output": "callToAction",
       "destination_node": {
@@ -1068,9 +1279,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "plan_to_mails_wrap_callToAction",
+      "name": "read_first_mails_to_mails_wrap_callToAction",
       "source_node": {
-        "$component_ref": "plan"
+        "$component_ref": "read_first_mails"
       },
       "source_output": "callToAction",
       "destination_node": {
@@ -1212,9 +1423,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "plan_to_hand_on_wrap_listRef",
+      "name": "read_first_mails_to_hand_on_wrap_listRef",
       "source_node": {
-        "$component_ref": "plan"
+        "$component_ref": "read_first_mails"
       },
       "source_output": "listRef",
       "destination_node": {
@@ -1224,9 +1435,9 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "plan_to_hand_on_wrap_callToAction",
+      "name": "read_first_mails_to_hand_on_wrap_callToAction",
       "source_node": {
-        "$component_ref": "plan"
+        "$component_ref": "read_first_mails"
       },
       "source_output": "callToAction",
       "destination_node": {
@@ -1403,7 +1614,12 @@
             "followUpDays"
           ],
           "hidden": [
-            "agent_run_id"
+            "agent_run_id",
+            "confirmedRecipientsRef",
+            "approvedDraftBundleRef",
+            "emailBodies",
+            "sendItems",
+            "callToAction"
           ]
         }
       },
@@ -1424,6 +1640,71 @@
               "type": "integer"
             }
           }
+        },
+        {
+          "title": "confirmedRecipientsRef",
+          "type": "string",
+          "default": "",
+          "description": "The saved recipient list of the campaign, the one the first mails were written for. The calling agent hands it in."
+        },
+        {
+          "title": "approvedDraftBundleRef",
+          "type": "string",
+          "default": "",
+          "description": "The saved bundle of the first mails. The calling agent hands it in."
+        },
+        {
+          "title": "emailBodies",
+          "type": "array",
+          "default": [],
+          "description": "The first mails as they were released for sending: the artifact revision of each one and its contact, as the delivery agent is given them. The calling agent hands it in.",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "representationRevisionId": {
+                  "type": "string"
+                },
+                "contactId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "sendItems",
+          "type": "array",
+          "default": [],
+          "description": "Which first mails were handed to the mail connector (used true). Only their recipients get follow-ups. The calling agent hands it in.",
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "representationRevisionId": {
+                  "type": "string"
+                },
+                "used": {
+                  "type": "boolean"
+                },
+                "usedAt": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "callToAction",
+          "type": "string",
+          "default": "",
+          "description": "The call to action of the campaign. Every follow-up mail carries it. The calling agent hands it in."
         },
         {
           "title": "agent_run_id",
@@ -1606,12 +1887,12 @@
     "plan": {
       "component_type": "PluginExtractNode",
       "id": "plan",
-      "name": "Refuse the run until the first mails can be read",
+      "name": "List the recipients of the follow-ups with their first mails",
       "metadata": {
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "The place of the step that reads the first mails and lists the recipients of the follow-ups. That step comes with the next version. Until then this step refuses every run with one sentence, before anything is written: it hands on no recipient, no call to action and no recipient list, and it reads nothing."
+          "description": "Lists the recipients of the follow-ups, each with the subject and the released text of the first mail that person received, or answers the sentence the run fails with, before anything is written. The first mails have been read and checked by the delivery agent's own steps before this one. It keeps the mails whose released revision was handed to the mail connector (a used item with the same artifact and the same revision), and refuses a campaign without one and more than 50 follow-up mails (recipients times days). It reads nothing."
         }
       },
       "inputs": [
@@ -1629,7 +1910,7 @@
         {
           "title": "sentence",
           "type": "string",
-          "default": "This version of the follow-up agent does not write follow-up mails: the step that reads the first mails and plans the follow-ups comes with the next version. Nothing was written."
+          "default": "The first mails of this campaign could not be read, so no follow-up mail is written."
         },
         {
           "title": "recipients",
@@ -1660,16 +1941,6 @@
               }
             }
           }
-        },
-        {
-          "title": "callToAction",
-          "type": "string",
-          "default": ""
-        },
-        {
-          "title": "listRef",
-          "type": "string",
-          "default": ""
         }
       ],
       "branches": [
@@ -1678,11 +1949,9 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": "\"refused\"",
-        "sentence": "\"This version of the follow-up agent does not write follow-up mails: the step that reads the first mails and plans the follow-ups comes with the next version. Nothing was written.\"",
-        "recipients": "[]",
-        "callToAction": "\"\"",
-        "listRef": "\"\""
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def many($n; $one; $more): \"\\($n) \" + (if $n == 1 then $one else $more end); def result: .days as $days | [(.sendItems | if type == \"array\" then .[] else empty end) | select(type == \"object\" and .used == true) | [.artifactId, .representationRevisionId] | select(all(.[]; trimmed != null))] as $used | (if (.recipients | type) == \"array\" then .recipients else [] end) as $R | (if (.contents | type) == \"array\" then .contents else [] end) as $C | [(.emailBodies | if type == \"array\" then .[] else empty end) | . as $b | {file: [$b.artifactId, $b.representationRevisionId], person: [$R[] | select(.artifactId == $b.artifactId)], text: [$C[] | select(.artifactId == $b.artifactId and .representationRevisionId == $b.representationRevisionId) | .text], recipientId: $b.contactId, email: $b.recipientEmail, firstSubject: $b.subject}] as $P | [$P[] | select(.file as $f | any($used[]; . == $f))] as $F | ($F | length) as $n | (if ($days | type) == \"array\" then ($days | length) else 0 end) as $m | if ($P | length) == 0 or any($P[]; (.person | length) != 1 or (.text | length) != 1 or (.text[0] | trimmed) == null or (.recipientId | trimmed) == null or (.email | trimmed) == null) then {sentence: \"The first mails of this campaign could not be read, so no follow-up mail is written.\"} elif $n == 0 then {sentence: \"None of the first mails of this campaign was handed to the mail connector, so no follow-up mail is written.\"} elif $m == 0 then {sentence: \"No follow-up day was handed on, so no follow-up mail is written.\"} elif $n * $m > 50 then {sentence: (\"This campaign has \" + many($n; \"recipient\"; \"recipients\") + \" and \" + many($m; \"follow-up day\"; \"follow-up days\") + \", which makes \\($n * $m) follow-up mails. One campaign can have at most 50, so nothing was written. Start again with fewer follow-up days or fewer recipients.\")} else {verdict: \"ok\", recipients: ($F | map({recipientId, name: .person[0].name, email, company: .person[0].company, firstSubject, firstBody: .text[0]}))} end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
+        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def many($n; $one; $more): \"\\($n) \" + (if $n == 1 then $one else $more end); def result: .days as $days | [(.sendItems | if type == \"array\" then .[] else empty end) | select(type == \"object\" and .used == true) | [.artifactId, .representationRevisionId] | select(all(.[]; trimmed != null))] as $used | (if (.recipients | type) == \"array\" then .recipients else [] end) as $R | (if (.contents | type) == \"array\" then .contents else [] end) as $C | [(.emailBodies | if type == \"array\" then .[] else empty end) | . as $b | {file: [$b.artifactId, $b.representationRevisionId], person: [$R[] | select(.artifactId == $b.artifactId)], text: [$C[] | select(.artifactId == $b.artifactId and .representationRevisionId == $b.representationRevisionId) | .text], recipientId: $b.contactId, email: $b.recipientEmail, firstSubject: $b.subject}] as $P | [$P[] | select(.file as $f | any($used[]; . == $f))] as $F | ($F | length) as $n | (if ($days | type) == \"array\" then ($days | length) else 0 end) as $m | if ($P | length) == 0 or any($P[]; (.person | length) != 1 or (.text | length) != 1 or (.text[0] | trimmed) == null or (.recipientId | trimmed) == null or (.email | trimmed) == null) then {sentence: \"The first mails of this campaign could not be read, so no follow-up mail is written.\"} elif $n == 0 then {sentence: \"None of the first mails of this campaign was handed to the mail connector, so no follow-up mail is written.\"} elif $m == 0 then {sentence: \"No follow-up day was handed on, so no follow-up mail is written.\"} elif $n * $m > 50 then {sentence: (\"This campaign has \" + many($n; \"recipient\"; \"recipients\") + \" and \" + many($m; \"follow-up day\"; \"follow-up days\") + \", which makes \\($n * $m) follow-up mails. One campaign can have at most 50, so nothing was written. Start again with fewer follow-up days or fewer recipients.\")} else {verdict: \"ok\", recipients: ($F | map({recipientId, name: .person[0].name, email, company: .person[0].company, firstSubject, firstBody: .text[0]}))} end; result | .sentence // \"\"",
+        "recipients": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def many($n; $one; $more): \"\\($n) \" + (if $n == 1 then $one else $more end); def result: .days as $days | [(.sendItems | if type == \"array\" then .[] else empty end) | select(type == \"object\" and .used == true) | [.artifactId, .representationRevisionId] | select(all(.[]; trimmed != null))] as $used | (if (.recipients | type) == \"array\" then .recipients else [] end) as $R | (if (.contents | type) == \"array\" then .contents else [] end) as $C | [(.emailBodies | if type == \"array\" then .[] else empty end) | . as $b | {file: [$b.artifactId, $b.representationRevisionId], person: [$R[] | select(.artifactId == $b.artifactId)], text: [$C[] | select(.artifactId == $b.artifactId and .representationRevisionId == $b.representationRevisionId) | .text], recipientId: $b.contactId, email: $b.recipientEmail, firstSubject: $b.subject}] as $P | [$P[] | select(.file as $f | any($used[]; . == $f))] as $F | ($F | length) as $n | (if ($days | type) == \"array\" then ($days | length) else 0 end) as $m | if ($P | length) == 0 or any($P[]; (.person | length) != 1 or (.text | length) != 1 or (.text[0] | trimmed) == null or (.recipientId | trimmed) == null or (.email | trimmed) == null) then {sentence: \"The first mails of this campaign could not be read, so no follow-up mail is written.\"} elif $n == 0 then {sentence: \"None of the first mails of this campaign was handed to the mail connector, so no follow-up mail is written.\"} elif $m == 0 then {sentence: \"No follow-up day was handed on, so no follow-up mail is written.\"} elif $n * $m > 50 then {sentence: (\"This campaign has \" + many($n; \"recipient\"; \"recipients\") + \" and \" + many($m; \"follow-up day\"; \"follow-up days\") + \", which makes \\($n * $m) follow-up mails. One campaign can have at most 50, so nothing was written. Start again with fewer follow-up days or fewer recipients.\")} else {verdict: \"ok\", recipients: ($F | map({recipientId, name: .person[0].name, email, company: .person[0].company, firstSubject, firstBody: .text[0]}))} end; result | .recipients // []"
       },
       "llm_config": null,
       "retry": false,
@@ -1732,7 +2001,7 @@
         {
           "title": "sentence",
           "type": "string",
-          "default": "This version of the follow-up agent does not write follow-up mails: the step that reads the first mails and plans the follow-ups comes with the next version. Nothing was written."
+          "default": "The first mails of this campaign could not be read, so no follow-up mail is written."
         },
         {
           "title": "agent_run_id",
@@ -1763,7 +2032,7 @@
         {
           "title": "sentence",
           "type": "string",
-          "default": "This version of the follow-up agent does not write follow-up mails: the step that reads the first mails and plans the follow-ups comes with the next version. Nothing was written."
+          "default": "The first mails of this campaign could not be read, so no follow-up mail is written."
         }
       ],
       "message": "{{ sentence }}",
@@ -2791,10 +3060,10 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. A change may have been asked for in the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
-        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. A change may have been asked for in the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | .sentence // \"\"",
-        "followUpBundles": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. A change may have been asked for in the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | .followUpBundles // []",
-        "mailCount": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. A change may have been asked for in the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | .mailCount // 0"
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. It was told nothing about the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
+        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. It was told nothing about the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | .sentence // \"\"",
+        "followUpBundles": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. It was told nothing about the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | .followUpBundles // []",
+        "mailCount": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. It was told nothing about the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | .mailCount // 0"
       },
       "llm_config": null,
       "retry": false,
@@ -3000,6 +3269,2454 @@
           "description": "The saved record of all follow-up mails of this run."
         }
       ]
+    },
+    "read_first_mails": {
+      "component_type": "FlowNode",
+      "id": "read_first_mails",
+      "name": "Read the first mails as the delivery agent reads them",
+      "subflow": {
+        "$component_ref": "email-delivery-agent-subflow"
+      },
+      "metadata": {
+        "cinatra": {
+          "packageName": "@cinatra-ai/email-delivery-agent",
+          "publishes": false,
+          "description": "Runs the delivery agent's own steps that read the first mails: the recipient list, the saved bundle and the released text of each mail, with every check and limit the delivery agent has before a send. The copy ends before the send. A refusal of one of its checks ends the run with its sentence."
+        }
+      }
+    },
+    "email-delivery-agent-subflow": {
+      "component_type": "Flow",
+      "id": "email-delivery-agent-subflow",
+      "name": "Email Delivery Agent",
+      "metadata": {
+        "cinatra": {
+          "type": "flow",
+          "packageName": "@cinatra-ai/email-delivery-agent",
+          "packageVersion": "0.1.9",
+          "embeddedDifferences": [
+            {
+              "step": "sender_given_wrap",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_given",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_given_branch",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_list",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_rows_wrap",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_rows",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_rows_branch",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_gate",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_wrap",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_value",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_branch",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_refuse",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "sender_refused",
+              "path": "",
+              "reason": "The follow-up agent sends nothing, so it asks for no sender address."
+            },
+            {
+              "step": "file_ref_wrap",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "file_ref",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "file_ref_branch",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "file_ref_refuse",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "file_ref_refused",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "read_file_list",
+              "path": "",
+              "reason": "The follow-up agent sends nothing: the copy ends where the first mails have been read and checked, before the send."
+            },
+            {
+              "step": "file_list_wrap",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "file_list",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "file_list_branch",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "file_list_refuse",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "file_list_refused",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "file_recipients",
+              "path": "",
+              "reason": "It files a recipient list that a person typed in; the follow-up agent is handed the saved list of the first mails."
+            },
+            {
+              "step": "send",
+              "path": "",
+              "reason": "The follow-up agent sends nothing: the copy ends where the first mails have been read and checked, before the send."
+            },
+            {
+              "step": "read_items_used",
+              "path": "",
+              "reason": "The follow-up agent sends nothing: the copy ends where the first mails have been read and checked, before the send."
+            },
+            {
+              "step": "delivery_summary",
+              "path": "",
+              "reason": "The follow-up agent sends nothing: the copy ends where the first mails have been read and checked, before the send."
+            },
+            {
+              "step": "end",
+              "path": "/outputs",
+              "reason": "The copy ends before the send, so it hands on what the reader read and checked instead of the result of the send."
+            }
+          ]
+        }
+      },
+      "inputs": [
+        {
+          "title": "agent_run_id",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "confirmedRecipientsRef",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "senderEmail",
+          "type": "string",
+          "default": "",
+          "description": "The address the emails are sent from. The calling agent hands it in; when it is empty, the run reads the addresses the person may send from through the email connector and asks the person to pick one."
+        },
+        {
+          "title": "approvedDraftBundleRef",
+          "type": "string",
+          "default": "",
+          "description": "Approved draft bundle reference (UUID)",
+          "json_schema": {
+            "format": "uuid"
+          }
+        },
+        {
+          "title": "campaignId",
+          "type": "string",
+          "default": "",
+          "description": "Campaign the send belongs to",
+          "json_schema": {
+            "format": "uuid"
+          }
+        },
+        {
+          "title": "emailBodies",
+          "type": "array",
+          "default": [],
+          "description": "The approved email bodies: the artifact revision of each draft's approved body. Each one names the contact of its draft (the draft's contactId, else its recipientId, each trimmed first, a blank one counting as absent), or, when none names a contact, they are one for each draft of the approved draft bundle, in draft order. The read step joins each one to its draft, compares it with the body of that draft and refuses a body it cannot join to exactly one draft; the publish card shows those of the drafts the send mails, and the send mails their text. At most 50 bodies, one for each draft of a bundle of at most 50 drafts.",
+          "json_schema": {
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "representationRevisionId": {
+                  "type": "string"
+                },
+                "contactId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "artifactId",
+                "representationRevisionId"
+              ]
+            }
+          }
+        },
+        {
+          "title": "callToAction",
+          "type": "string",
+          "default": "",
+          "description": "The call to action of the emails. The calling agent hands it in; a run with a blank one ends with a plain refusal before the publish card, and nothing is sent. The read step hands it on to the publish card only when the text of every body the send mails carries it, and ends the run before the card otherwise."
+        }
+      ],
+      "outputs": [
+        {
+          "title": "recipients",
+          "type": "array",
+          "description": "One line per draft the send mails, in draft order: the artifact id of its approved body (the same as the entry of the Emails list at the same position), the name, the address the send addresses it to, the company and the subject of the draft. When the workspace's development-mode recipient override is on, the email pipeline mails the override address instead; this list does not show it.",
+          "json_schema": {
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "company": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": []
+        },
+        {
+          "title": "emailBodies",
+          "type": "array",
+          "description": "The approved body of each draft the send mails, in draft order: its artifact revision, compared with the body of its draft, the contact of that draft, and the address and the subject of that draft as the Recipients list shows them. The publish card's Emails row shows it, and the Recipients list has one line for each entry, at the same position and with the same artifact id. The send step calls email_send once per entry with the entry's two ids only; the host takes the address and the subject from the Recipients line that carries the entry's artifact id and the text from the entry's revision, all from the publish decision a person released.",
+          "json_schema": {
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "representationRevisionId": {
+                  "type": "string"
+                },
+                "contactId": {
+                  "type": "string"
+                },
+                "recipientEmail": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "artifactId",
+                "representationRevisionId",
+                "contactId",
+                "recipientEmail",
+                "subject"
+              ]
+            }
+          },
+          "default": []
+        },
+        {
+          "title": "callToAction",
+          "type": "string",
+          "description": "The call to action the run names, trimmed, handed on only when the text of every body the send mails carries it. The publish card's Call to action row shows it.",
+          "default": ""
+        },
+        {
+          "title": "listRef",
+          "type": "string",
+          "default": "",
+          "description": "The saved recipient list, as the reader read it."
+        },
+        {
+          "title": "contents",
+          "type": "array",
+          "default": [],
+          "description": "The text of each released mail as the reader read it, in the order of emailBodies."
+        }
+      ],
+      "start_node": {
+        "$component_ref": "email-delivery-agent__start"
+      },
+      "nodes": [
+        {
+          "$component_ref": "email-delivery-agent__start"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_inputs_wrap"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_inputs"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_inputs_branch"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_inputs_refuse"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_inputs_refused"
+        },
+        {
+          "$component_ref": "email-delivery-agent__read_send_list"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_list_wrap"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_list"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_list_branch"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_list_refuse"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_list_refused"
+        },
+        {
+          "$component_ref": "email-delivery-agent__read_send_bundle"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_join_wrap"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_join"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_join_branch"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_join_refuse"
+        },
+        {
+          "$component_ref": "email-delivery-agent__send_join_refused"
+        },
+        {
+          "$component_ref": "email-delivery-agent__read_send_bodies"
+        },
+        {
+          "$component_ref": "email-delivery-agent__resolve_send_wrap"
+        },
+        {
+          "$component_ref": "email-delivery-agent__resolve_send"
+        },
+        {
+          "$component_ref": "email-delivery-agent__resolve_send_branch"
+        },
+        {
+          "$component_ref": "email-delivery-agent__resolve_send_refuse"
+        },
+        {
+          "$component_ref": "email-delivery-agent__resolve_send_refused"
+        },
+        {
+          "$component_ref": "email-delivery-agent__end"
+        }
+      ],
+      "control_flow_connections": [
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "email-delivery-agent__start_to_email-delivery-agent__send_inputs_wrap",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_wrap"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_inputs_wrap_to_send_inputs",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_wrap"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_inputs"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_inputs_to_send_inputs_branch",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_inputs"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_branch"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_inputs_branch_to_read_send_list",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_branch"
+          },
+          "from_branch": "ok",
+          "to_node": {
+            "$component_ref": "email-delivery-agent__read_send_list"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_inputs_branch_to_send_inputs_refuse",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_branch"
+          },
+          "from_branch": "default",
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_refuse"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_inputs_refuse_to_send_inputs_refused",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_refuse"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_refused"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_inputs_refused_to_end",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_refused"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__end"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "read_send_list_to_send_list_wrap",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__read_send_list"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_list_wrap"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_list_wrap_to_send_list",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_list_wrap"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_list"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_list_to_send_list_branch",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_list"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_list_branch"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_list_branch_to_read_send_bundle",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_list_branch"
+          },
+          "from_branch": "ok",
+          "to_node": {
+            "$component_ref": "email-delivery-agent__read_send_bundle"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_list_branch_to_send_list_refuse",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_list_branch"
+          },
+          "from_branch": "default",
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_list_refuse"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_list_refuse_to_send_list_refused",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_list_refuse"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_list_refused"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_list_refused_to_end",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_list_refused"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__end"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "read_send_bundle_to_send_join_wrap",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__read_send_bundle"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_join_wrap"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_join_wrap_to_send_join",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_join_wrap"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_join"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_join_to_send_join_branch",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_join"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_join_branch"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_join_branch_to_read_send_bodies",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_join_branch"
+          },
+          "from_branch": "ok",
+          "to_node": {
+            "$component_ref": "email-delivery-agent__read_send_bodies"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_join_branch_to_send_join_refuse",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_join_branch"
+          },
+          "from_branch": "default",
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_join_refuse"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_join_refuse_to_send_join_refused",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_join_refuse"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__send_join_refused"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "send_join_refused_to_end",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__send_join_refused"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__end"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "read_send_bodies_to_resolve_send_wrap",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__read_send_bodies"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_wrap"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "resolve_send_wrap_to_resolve_send",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_wrap"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__resolve_send"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "resolve_send_to_resolve_send_branch",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__resolve_send"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_branch"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "resolve_send_branch_to_resolve_send_refuse",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_branch"
+          },
+          "from_branch": "default",
+          "to_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_refuse"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "resolve_send_refuse_to_resolve_send_refused",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_refuse"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_refused"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "resolve_send_refused_to_end",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_refused"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__end"
+          }
+        },
+        {
+          "component_type": "ControlFlowEdge",
+          "name": "email-delivery-agent__resolve_send_branch_to_email-delivery-agent__end",
+          "from_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_branch"
+          },
+          "to_node": {
+            "$component_ref": "email-delivery-agent__end"
+          },
+          "from_branch": "ok"
+        }
+      ],
+      "data_flow_connections": [
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_agent_run_id_to_read_send_list_agent_run_id",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "agent_run_id",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__read_send_list"
+          },
+          "destination_input": "agent_run_id"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_agent_run_id_to_read_send_bundle_agent_run_id",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "agent_run_id",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__read_send_bundle"
+          },
+          "destination_input": "agent_run_id"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_agent_run_id_to_read_send_bodies_agent_run_id",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "agent_run_id",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__read_send_bodies"
+          },
+          "destination_input": "agent_run_id"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_agent_run_id_to_send_inputs_refuse_agent_run_id",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "agent_run_id",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_refuse"
+          },
+          "destination_input": "agent_run_id"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_agent_run_id_to_send_list_refuse_agent_run_id",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "agent_run_id",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_list_refuse"
+          },
+          "destination_input": "agent_run_id"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_agent_run_id_to_send_join_refuse_agent_run_id",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "agent_run_id",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_join_refuse"
+          },
+          "destination_input": "agent_run_id"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_agent_run_id_to_resolve_send_refuse_agent_run_id",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "agent_run_id",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_refuse"
+          },
+          "destination_input": "agent_run_id"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_confirmedRecipientsRef_to_send_inputs_wrap_confirmedRecipientsRef",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "confirmedRecipientsRef",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_wrap"
+          },
+          "destination_input": "confirmedRecipientsRef"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_approvedDraftBundleRef_to_send_inputs_wrap_approvedDraftBundleRef",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "approvedDraftBundleRef",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_wrap"
+          },
+          "destination_input": "approvedDraftBundleRef"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_emailBodies_to_send_inputs_wrap_emailBodies",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "emailBodies",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_wrap"
+          },
+          "destination_input": "emailBodies"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_emailBodies_to_send_join_wrap_emailBodies",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "emailBodies",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_join_wrap"
+          },
+          "destination_input": "emailBodies"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_callToAction_to_send_inputs_wrap_callToAction",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "callToAction",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_wrap"
+          },
+          "destination_input": "callToAction"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "start_callToAction_to_resolve_send_wrap_callToAction",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__start"
+          },
+          "source_output": "callToAction",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_wrap"
+          },
+          "destination_input": "callToAction"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_inputs_wrap_output_to_send_inputs_text",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_wrap"
+          },
+          "source_output": "output",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_inputs"
+          },
+          "destination_input": "text"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_inputs_verdict_to_send_inputs_branch_verdict",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_inputs"
+          },
+          "source_output": "verdict",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_branch"
+          },
+          "destination_input": "verdict"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_inputs_sentence_to_send_inputs_refuse_sentence",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_inputs"
+          },
+          "source_output": "sentence",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_refuse"
+          },
+          "destination_input": "sentence"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_inputs_sentence_to_send_inputs_refused_sentence",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_inputs"
+          },
+          "source_output": "sentence",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_inputs_refused"
+          },
+          "destination_input": "sentence"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_inputs_listRef_to_read_send_list_listRef",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_inputs"
+          },
+          "source_output": "listRef",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__read_send_list"
+          },
+          "destination_input": "listRef"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_inputs_bundleRef_to_read_send_bundle_bundleRef",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_inputs"
+          },
+          "source_output": "bundleRef",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__read_send_bundle"
+          },
+          "destination_input": "bundleRef"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "read_send_list_type_to_send_list_wrap_type",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__read_send_list"
+          },
+          "source_output": "type",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_list_wrap"
+          },
+          "destination_input": "type"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "read_send_list_data_to_send_list_wrap_data",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__read_send_list"
+          },
+          "source_output": "data",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_list_wrap"
+          },
+          "destination_input": "data"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_list_wrap_output_to_send_list_text",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_list_wrap"
+          },
+          "source_output": "output",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_list"
+          },
+          "destination_input": "text"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_list_verdict_to_send_list_branch_verdict",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_list"
+          },
+          "source_output": "verdict",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_list_branch"
+          },
+          "destination_input": "verdict"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_list_sentence_to_send_list_refuse_sentence",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_list"
+          },
+          "source_output": "sentence",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_list_refuse"
+          },
+          "destination_input": "sentence"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_list_sentence_to_send_list_refused_sentence",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_list"
+          },
+          "source_output": "sentence",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_list_refused"
+          },
+          "destination_input": "sentence"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "read_send_bundle_type_to_send_join_wrap_bundleType",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__read_send_bundle"
+          },
+          "source_output": "type",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_join_wrap"
+          },
+          "destination_input": "bundleType"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "read_send_bundle_data_to_send_join_wrap_bundle",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__read_send_bundle"
+          },
+          "source_output": "data",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_join_wrap"
+          },
+          "destination_input": "bundle"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "read_send_list_data_to_send_join_wrap_list",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__read_send_list"
+          },
+          "source_output": "data",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_join_wrap"
+          },
+          "destination_input": "list"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_join_wrap_output_to_send_join_text",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_join_wrap"
+          },
+          "source_output": "output",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_join"
+          },
+          "destination_input": "text"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_join_verdict_to_send_join_branch_verdict",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_join"
+          },
+          "source_output": "verdict",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_join_branch"
+          },
+          "destination_input": "verdict"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_join_sentence_to_send_join_refuse_sentence",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_join"
+          },
+          "source_output": "sentence",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_join_refuse"
+          },
+          "destination_input": "sentence"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_join_sentence_to_send_join_refused_sentence",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_join"
+          },
+          "source_output": "sentence",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__send_join_refused"
+          },
+          "destination_input": "sentence"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_join_references_to_read_send_bodies_references",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_join"
+          },
+          "source_output": "references",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__read_send_bodies"
+          },
+          "destination_input": "references"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "send_join_plan_to_resolve_send_wrap_plan",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_join"
+          },
+          "source_output": "plan",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_wrap"
+          },
+          "destination_input": "plan"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "read_send_bodies_contents_to_resolve_send_wrap_contents",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__read_send_bodies"
+          },
+          "source_output": "contents",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_wrap"
+          },
+          "destination_input": "contents"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "resolve_send_wrap_output_to_resolve_send_text",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_wrap"
+          },
+          "source_output": "output",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__resolve_send"
+          },
+          "destination_input": "text"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "resolve_send_verdict_to_resolve_send_branch_verdict",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__resolve_send"
+          },
+          "source_output": "verdict",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_branch"
+          },
+          "destination_input": "verdict"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "resolve_send_sentence_to_resolve_send_refuse_sentence",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__resolve_send"
+          },
+          "source_output": "sentence",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_refuse"
+          },
+          "destination_input": "sentence"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "resolve_send_sentence_to_resolve_send_refused_sentence",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__resolve_send"
+          },
+          "source_output": "sentence",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__resolve_send_refused"
+          },
+          "destination_input": "sentence"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "email-delivery-agent__resolve_send_to_email-delivery-agent__end_recipients",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__resolve_send"
+          },
+          "source_output": "recipients",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__end"
+          },
+          "destination_input": "recipients"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "email-delivery-agent__resolve_send_to_email-delivery-agent__end_emailBodies",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__resolve_send"
+          },
+          "source_output": "emailBodies",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__end"
+          },
+          "destination_input": "emailBodies"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "email-delivery-agent__resolve_send_to_email-delivery-agent__end_callToAction",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__resolve_send"
+          },
+          "source_output": "callToAction",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__end"
+          },
+          "destination_input": "callToAction"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "email-delivery-agent__send_inputs_to_email-delivery-agent__end_listRef",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__send_inputs"
+          },
+          "source_output": "listRef",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__end"
+          },
+          "destination_input": "listRef"
+        },
+        {
+          "component_type": "DataFlowEdge",
+          "name": "email-delivery-agent__read_send_bodies_to_email-delivery-agent__end_contents",
+          "source_node": {
+            "$component_ref": "email-delivery-agent__read_send_bodies"
+          },
+          "source_output": "contents",
+          "destination_node": {
+            "$component_ref": "email-delivery-agent__end"
+          },
+          "destination_input": "contents"
+        }
+      ],
+      "$referenced_components": {
+        "email-delivery-agent__start": {
+          "component_type": "StartNode",
+          "id": "email-delivery-agent__start",
+          "name": "Inputs",
+          "metadata": {
+            "cinatra": {
+              "hidden": [
+                "agent_run_id",
+                "confirmedRecipientsRef",
+                "approvedDraftBundleRef",
+                "campaignId",
+                "emailBodies",
+                "callToAction",
+                "senderEmail"
+              ]
+            }
+          },
+          "inputs": [
+            {
+              "title": "agent_run_id",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "confirmedRecipientsRef",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "senderEmail",
+              "type": "string",
+              "default": "",
+              "description": "The address the emails are sent from. The calling agent hands it in; when it is empty, the run reads the addresses the person may send from through the email connector and asks the person to pick one."
+            },
+            {
+              "title": "approvedDraftBundleRef",
+              "type": "string",
+              "default": "",
+              "description": "Approved draft bundle reference (UUID)",
+              "json_schema": {
+                "format": "uuid"
+              }
+            },
+            {
+              "title": "campaignId",
+              "type": "string",
+              "default": "",
+              "json_schema": {
+                "format": "uuid"
+              }
+            },
+            {
+              "title": "emailBodies",
+              "type": "array",
+              "default": [],
+              "description": "The approved email bodies: the artifact revision of each draft's approved body. Each one names the contact of its draft (the draft's contactId, else its recipientId, each trimmed first, a blank one counting as absent), or, when none names a contact, they are one for each draft of the approved draft bundle, in draft order. The read step joins each one to its draft, compares it with the body of that draft and refuses a body it cannot join to exactly one draft; the publish card shows those of the drafts the send mails, and the send mails their text. At most 50 bodies, one for each draft of a bundle of at most 50 drafts.",
+              "json_schema": {
+                "type": "array",
+                "maxItems": 50,
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "artifactId": {
+                      "type": "string"
+                    },
+                    "representationRevisionId": {
+                      "type": "string"
+                    },
+                    "contactId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "artifactId",
+                    "representationRevisionId"
+                  ]
+                }
+              }
+            },
+            {
+              "title": "callToAction",
+              "type": "string",
+              "default": "",
+              "description": "The call to action of the emails. The calling agent hands it in; a run with a blank one ends with a plain refusal before the publish card, and nothing is sent. The read step hands it on to the publish card only when the text of every body the send mails carries it, and ends the run before the card otherwise."
+            }
+          ]
+        },
+        "email-delivery-agent__send_inputs_wrap": {
+          "component_type": "PluginTemplateNode",
+          "id": "email-delivery-agent__send_inputs_wrap",
+          "name": "Hand the run's references, bodies and call to action to their check",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "Hands the run's two references (confirmedRecipientsRef, approvedDraftBundleRef), its approved bodies (emailBodies) and its call to action to send_inputs as ONE JSON object. Every backtick is written as \\u0060, so the text holds no code fence and the next step's extractor reads it whole. It reads nothing and calls nothing."
+            }
+          },
+          "inputs": [
+            {
+              "title": "confirmedRecipientsRef",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "approvedDraftBundleRef",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "emailBodies",
+              "type": "array",
+              "json_schema": {
+                "type": "array",
+                "maxItems": 50,
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "artifactId": {
+                      "type": "string"
+                    },
+                    "representationRevisionId": {
+                      "type": "string"
+                    },
+                    "contactId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "artifactId",
+                    "representationRevisionId"
+                  ]
+                }
+              }
+            },
+            {
+              "title": "callToAction",
+              "type": "string"
+            }
+          ],
+          "outputs": [
+            {
+              "title": "output",
+              "type": "string"
+            }
+          ],
+          "branches": [
+            "next"
+          ],
+          "input_mapping": {},
+          "output_mapping": {},
+          "template": "{\"recipientsRef\": {{ confirmedRecipientsRef | tojson | replace('`', '\\\\u0060') }}, \"draftBundleRef\": {{ approvedDraftBundleRef | tojson | replace('`', '\\\\u0060') }}, \"emailBodies\": {{ emailBodies | tojson | replace('`', '\\\\u0060') }}, \"callToAction\": {{ callToAction | tojson | replace('`', '\\\\u0060') }}}",
+          "component_plugin_name": "NodesPlugin",
+          "component_plugin_version": "26.1.0"
+        },
+        "email-delivery-agent__send_inputs": {
+          "component_type": "PluginExtractNode",
+          "id": "email-delivery-agent__send_inputs",
+          "name": "Count what the run hands in before anything is read",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "Answers ok with the two references without the white space around them (listRef, bundleRef), or the first refusal's sentence, in this order: the run names both references; it names a call to action (CALL_TO_ACTION_MISSING); it hands in a list of email bodies that is not empty; it hands in at most 50 (TOO_MANY_BODIES). The white space is the set JavaScript's String.prototype.trim removes. Nothing is read."
+            }
+          },
+          "inputs": [
+            {
+              "title": "text",
+              "type": "string"
+            }
+          ],
+          "outputs": [
+            {
+              "title": "verdict",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            },
+            {
+              "title": "listRef",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "bundleRef",
+              "type": "string",
+              "default": ""
+            }
+          ],
+          "branches": [
+            "next"
+          ],
+          "input_mapping": {},
+          "output_mapping": {},
+          "output_values": {
+            "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: if (.recipientsRef | trimmed) == null or (.draftBundleRef | trimmed) == null then {sentence: \"The run names no approved draft bundle or no confirmed recipient list, so there is nothing to send.\"} elif (.callToAction | trimmed) == null then {sentence: \"CALL_TO_ACTION_MISSING: The run names no call to action, so the publish card cannot show the call to action of the emails.\"} elif (.emailBodies | type) != \"array\" or (.emailBodies | length) == 0 then {sentence: \"The run hands in no email bodies; it must hand in the approved body of each draft it mails.\"} elif (.emailBodies | length) > 50 then {sentence: \"TOO_MANY_BODIES: The run hands in \\(.emailBodies | length) email bodies; one send takes at most 50.\"} else {verdict: \"ok\", listRef: (.recipientsRef | trimmed), bundleRef: (.draftBundleRef | trimmed)} end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
+            "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: if (.recipientsRef | trimmed) == null or (.draftBundleRef | trimmed) == null then {sentence: \"The run names no approved draft bundle or no confirmed recipient list, so there is nothing to send.\"} elif (.callToAction | trimmed) == null then {sentence: \"CALL_TO_ACTION_MISSING: The run names no call to action, so the publish card cannot show the call to action of the emails.\"} elif (.emailBodies | type) != \"array\" or (.emailBodies | length) == 0 then {sentence: \"The run hands in no email bodies; it must hand in the approved body of each draft it mails.\"} elif (.emailBodies | length) > 50 then {sentence: \"TOO_MANY_BODIES: The run hands in \\(.emailBodies | length) email bodies; one send takes at most 50.\"} else {verdict: \"ok\", listRef: (.recipientsRef | trimmed), bundleRef: (.draftBundleRef | trimmed)} end; result | .sentence // \"\"",
+            "listRef": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: if (.recipientsRef | trimmed) == null or (.draftBundleRef | trimmed) == null then {sentence: \"The run names no approved draft bundle or no confirmed recipient list, so there is nothing to send.\"} elif (.callToAction | trimmed) == null then {sentence: \"CALL_TO_ACTION_MISSING: The run names no call to action, so the publish card cannot show the call to action of the emails.\"} elif (.emailBodies | type) != \"array\" or (.emailBodies | length) == 0 then {sentence: \"The run hands in no email bodies; it must hand in the approved body of each draft it mails.\"} elif (.emailBodies | length) > 50 then {sentence: \"TOO_MANY_BODIES: The run hands in \\(.emailBodies | length) email bodies; one send takes at most 50.\"} else {verdict: \"ok\", listRef: (.recipientsRef | trimmed), bundleRef: (.draftBundleRef | trimmed)} end; result | .listRef",
+            "bundleRef": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: if (.recipientsRef | trimmed) == null or (.draftBundleRef | trimmed) == null then {sentence: \"The run names no approved draft bundle or no confirmed recipient list, so there is nothing to send.\"} elif (.callToAction | trimmed) == null then {sentence: \"CALL_TO_ACTION_MISSING: The run names no call to action, so the publish card cannot show the call to action of the emails.\"} elif (.emailBodies | type) != \"array\" or (.emailBodies | length) == 0 then {sentence: \"The run hands in no email bodies; it must hand in the approved body of each draft it mails.\"} elif (.emailBodies | length) > 50 then {sentence: \"TOO_MANY_BODIES: The run hands in \\(.emailBodies | length) email bodies; one send takes at most 50.\"} else {verdict: \"ok\", listRef: (.recipientsRef | trimmed), bundleRef: (.draftBundleRef | trimmed)} end; result | .bundleRef"
+          },
+          "llm_config": null,
+          "retry": false,
+          "component_plugin_name": "NodesPlugin",
+          "component_plugin_version": "26.1.0"
+        },
+        "email-delivery-agent__send_inputs_branch": {
+          "component_type": "BranchingNode",
+          "id": "email-delivery-agent__send_inputs_branch",
+          "name": "Read the list only for a run that hands in what the send needs",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "ok goes on to read_send_list; every other verdict, and any value that is not exactly ok, goes to send_inputs_refuse, which fails the run with the check's sentence. Nothing is read."
+            }
+          },
+          "inputs": [
+            {
+              "title": "verdict",
+              "type": "string"
+            }
+          ],
+          "outputs": [],
+          "branches": [
+            "default",
+            "ok"
+          ],
+          "mapping": {
+            "ok": "ok"
+          }
+        },
+        "email-delivery-agent__send_inputs_refuse": {
+          "component_type": "ApiNode",
+          "id": "email-delivery-agent__send_inputs_refuse",
+          "name": "Fail the run with the sentence of send_inputs",
+          "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+          "http_method": "POST",
+          "data": {
+            "tool": "run_refuse",
+            "input": {
+              "sentence": "{{ sentence }}"
+            },
+            "agent_run_id": "{{ agent_run_id }}"
+          },
+          "inputs": [
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            },
+            {
+              "title": "agent_run_id",
+              "type": "string",
+              "default": ""
+            }
+          ],
+          "outputs": [
+            {
+              "title": "ok",
+              "type": "boolean",
+              "default": false
+            }
+          ],
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "packageName": "@cinatra-ai/email-delivery-agent",
+              "description": "Calls the application's run_refuse with the sentence of send_inputs. The application answers run_refuse as it answers a tool module's refusal, so this step fails and the run ends as failed with that sentence, before the publish card. It reads and writes nothing."
+            }
+          }
+        },
+        "email-delivery-agent__send_inputs_refused": {
+          "component_type": "OutputMessageNode",
+          "id": "email-delivery-agent__send_inputs_refused",
+          "name": "Nothing is sent",
+          "inputs": [
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            }
+          ],
+          "message": "{{ sentence }}",
+          "metadata": {
+            "cinatra": {
+              "purpose": "plain-language-ending-of-a-refused-send-read",
+              "description": "Reached only if the run_refuse step before it does not fail the run: the same sentence as the closing message, then the end. The send is never reached from here."
+            }
+          }
+        },
+        "email-delivery-agent__read_send_list": {
+          "component_type": "ApiNode",
+          "id": "email-delivery-agent__read_send_list",
+          "name": "Read the confirmed recipient list",
+          "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+          "http_method": "POST",
+          "data": {
+            "tool": "objects_read",
+            "input": {
+              "objectId": "{{ listRef }}"
+            },
+            "agent_run_id": "{{ agent_run_id }}"
+          },
+          "inputs": [
+            {
+              "title": "listRef",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "agent_run_id",
+              "type": "string",
+              "default": ""
+            }
+          ],
+          "outputs": [
+            {
+              "title": "objectId",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "type",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "data",
+              "default": null
+            }
+          ],
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "packageName": "@cinatra-ai/email-delivery-agent",
+              "description": "Reads the run's confirmed recipient list through the host's objects_read: the objects port's own read, so only an object of this run or of a run it descends from is answered, under the port's size cap. A missing object or one outside the lineage fails the run with the port's sentence. Its type is checked by send_list. It writes nothing."
+            }
+          }
+        },
+        "email-delivery-agent__send_list_wrap": {
+          "component_type": "PluginTemplateNode",
+          "id": "email-delivery-agent__send_list_wrap",
+          "name": "Hand the list to its check",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "Hands the list's type and data to send_list as ONE JSON object, every backtick written as \\u0060. It reads nothing and calls nothing."
+            }
+          },
+          "inputs": [
+            {
+              "title": "type",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "data",
+              "default": null
+            }
+          ],
+          "outputs": [
+            {
+              "title": "output",
+              "type": "string"
+            }
+          ],
+          "branches": [
+            "next"
+          ],
+          "input_mapping": {},
+          "output_mapping": {},
+          "template": "{\"type\": {{ type | tojson | replace('`', '\\\\u0060') }}, \"data\": {{ data | tojson | replace('`', '\\\\u0060') }}}",
+          "component_plugin_name": "NodesPlugin",
+          "component_plugin_version": "26.1.0"
+        },
+        "email-delivery-agent__send_list": {
+          "component_type": "PluginExtractNode",
+          "id": "email-delivery-agent__send_list",
+          "name": "Check that the list is a recipient list",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "Answers ok for an object of the type @cinatra-ai/campaigns:recipients with object data, and otherwise the sentence the run fails with, before the bundle is read."
+            }
+          },
+          "inputs": [
+            {
+              "title": "text",
+              "type": "string"
+            }
+          ],
+          "outputs": [
+            {
+              "title": "verdict",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            }
+          ],
+          "branches": [
+            "next"
+          ],
+          "input_mapping": {},
+          "output_mapping": {},
+          "output_values": {
+            "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: if .type == \"@cinatra-ai/campaigns:recipients\" and (.data | type) == \"object\" then {verdict: \"ok\"} else {sentence: \"The confirmed recipient list of this run is not a recipient list.\"} end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
+            "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: if .type == \"@cinatra-ai/campaigns:recipients\" and (.data | type) == \"object\" then {verdict: \"ok\"} else {sentence: \"The confirmed recipient list of this run is not a recipient list.\"} end; result | .sentence // \"\""
+          },
+          "llm_config": null,
+          "retry": false,
+          "component_plugin_name": "NodesPlugin",
+          "component_plugin_version": "26.1.0"
+        },
+        "email-delivery-agent__send_list_branch": {
+          "component_type": "BranchingNode",
+          "id": "email-delivery-agent__send_list_branch",
+          "name": "Read the bundle only for a recipient list",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "ok goes on to read_send_bundle; every other verdict goes to send_list_refuse, which fails the run with the check's sentence."
+            }
+          },
+          "inputs": [
+            {
+              "title": "verdict",
+              "type": "string"
+            }
+          ],
+          "outputs": [],
+          "branches": [
+            "default",
+            "ok"
+          ],
+          "mapping": {
+            "ok": "ok"
+          }
+        },
+        "email-delivery-agent__send_list_refuse": {
+          "component_type": "ApiNode",
+          "id": "email-delivery-agent__send_list_refuse",
+          "name": "Fail the run with the sentence of send_list",
+          "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+          "http_method": "POST",
+          "data": {
+            "tool": "run_refuse",
+            "input": {
+              "sentence": "{{ sentence }}"
+            },
+            "agent_run_id": "{{ agent_run_id }}"
+          },
+          "inputs": [
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            },
+            {
+              "title": "agent_run_id",
+              "type": "string",
+              "default": ""
+            }
+          ],
+          "outputs": [
+            {
+              "title": "ok",
+              "type": "boolean",
+              "default": false
+            }
+          ],
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "packageName": "@cinatra-ai/email-delivery-agent",
+              "description": "Calls the application's run_refuse with the sentence of send_list. The application answers run_refuse as it answers a tool module's refusal, so this step fails and the run ends as failed with that sentence, before the publish card. It reads and writes nothing."
+            }
+          }
+        },
+        "email-delivery-agent__send_list_refused": {
+          "component_type": "OutputMessageNode",
+          "id": "email-delivery-agent__send_list_refused",
+          "name": "Nothing is sent",
+          "inputs": [
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            }
+          ],
+          "message": "{{ sentence }}",
+          "metadata": {
+            "cinatra": {
+              "purpose": "plain-language-ending-of-a-refused-send-read",
+              "description": "Reached only if the run_refuse step before it does not fail the run: the same sentence as the closing message, then the end. The send is never reached from here."
+            }
+          }
+        },
+        "email-delivery-agent__read_send_bundle": {
+          "component_type": "ApiNode",
+          "id": "email-delivery-agent__read_send_bundle",
+          "name": "Read the approved draft bundle",
+          "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+          "http_method": "POST",
+          "data": {
+            "tool": "objects_read",
+            "input": {
+              "objectId": "{{ bundleRef }}"
+            },
+            "agent_run_id": "{{ agent_run_id }}"
+          },
+          "inputs": [
+            {
+              "title": "bundleRef",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "agent_run_id",
+              "type": "string",
+              "default": ""
+            }
+          ],
+          "outputs": [
+            {
+              "title": "objectId",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "type",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "data",
+              "default": null
+            }
+          ],
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "packageName": "@cinatra-ai/email-delivery-agent",
+              "description": "Reads the run's approved draft bundle through the host's objects_read, under the same rules as read_send_list. Its type is checked by send_join. It writes nothing."
+            }
+          }
+        },
+        "email-delivery-agent__send_join_wrap": {
+          "component_type": "PluginTemplateNode",
+          "id": "email-delivery-agent__send_join_wrap",
+          "name": "Hand the bundle, the list and the bodies to the join",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "Hands the bundle's type and data, the list's data and the run's approved bodies to send_join as ONE JSON object, every backtick written as \\u0060. It reads nothing and calls nothing."
+            }
+          },
+          "inputs": [
+            {
+              "title": "bundleType",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "bundle",
+              "default": null
+            },
+            {
+              "title": "list",
+              "default": null
+            },
+            {
+              "title": "emailBodies",
+              "type": "array",
+              "json_schema": {
+                "type": "array",
+                "maxItems": 50,
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "artifactId": {
+                      "type": "string"
+                    },
+                    "representationRevisionId": {
+                      "type": "string"
+                    },
+                    "contactId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "artifactId",
+                    "representationRevisionId"
+                  ]
+                }
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "title": "output",
+              "type": "string"
+            }
+          ],
+          "branches": [
+            "next"
+          ],
+          "input_mapping": {},
+          "output_mapping": {},
+          "template": "{\"bundleType\": {{ bundleType | tojson | replace('`', '\\\\u0060') }}, \"bundle\": {{ bundle | tojson | replace('`', '\\\\u0060') }}, \"list\": {{ list | tojson | replace('`', '\\\\u0060') }}, \"emailBodies\": {{ emailBodies | tojson | replace('`', '\\\\u0060') }}}",
+          "component_plugin_name": "NodesPlugin",
+          "component_plugin_version": "26.1.0"
+        },
+        "email-delivery-agent__send_join": {
+          "component_type": "PluginExtractNode",
+          "id": "email-delivery-agent__send_join",
+          "name": "Join each approved body to exactly one draft the send mails",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "Checks, in this order, and answers ok with the plan of the mailed drafts and the body references to read, or the first refusal's sentence: the bundle is a draft bundle with object data; the list holds at most 50 rows (TOO_MANY_RECIPIENTS); the bundle holds a draft and at most 50 (TOO_MANY_DRAFTS); body by body, each names an artifact revision and no artifact twice; draft by draft, each is an object and no contact is on two drafts; the bodies all name a contact or none, are one per draft when none does, and name each contact once and only contacts of a draft; each draft with an address (the draft's own, else the address of the list row with its contact, outer white space removed) names a contact and has a body and a subject (SUBJECT_MISSING); at least one draft is mailed and at most 50 (TOO_MANY_MAILED_DRAFTS). Nothing is read here: only the bodies of mailed drafts are read next."
+            }
+          },
+          "inputs": [
+            {
+              "title": "text",
+              "type": "string"
+            }
+          ],
+          "outputs": [
+            {
+              "title": "verdict",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            },
+            {
+              "title": "plan",
+              "type": "array",
+              "default": []
+            },
+            {
+              "title": "references",
+              "type": "array",
+              "default": []
+            }
+          ],
+          "branches": [
+            "next"
+          ],
+          "input_mapping": {},
+          "output_mapping": {},
+          "output_values": {
+            "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def draftsof: if (.drafts | type) == \"array\" then .drafts elif (.confirmedRecipients | type) == \"array\" then .confirmedRecipients else [] end; def rowsof: if (.confirmedRecipients | type) == \"array\" then .confirmedRecipients elif (.recipients | type) == \"array\" then .recipients else [] end; def sendaddress($rows): . as $d | (if ($d.recipientEmail | truthy) then $d.recipientEmail elif ($d.email | truthy) then $d.email else ($d | contactkey) as $c | if $c == null then null else (first($rows[] | select(type == \"object\" and contactkey == $c)) // null) as $m | if $m == null then null elif ($m.email | truthy) then $m.email elif ($m.recipientEmail | truthy) then $m.recipientEmail else null end end end) | trimmed; def subjectof: if (.subject | type) == \"string\" and ((.subject | jstrim) != \"\") then .subject else null end; def sendbody: if .body != null then .body elif .bodyHtml != null then .bodyHtml else \"\" end; def rowof($rows; $address): (contactkey) as $c | ((first($rows[] | select(type == \"object\" and $c != null and contactkey == $c)) // first($rows[] | select(type == \"object\" and any(.email, .recipientEmail; trimmed == $address)))) // null); def nameof($row): (.recipientName | textor) as $own | if $own != \"\" then $own elif $row == null then \"\" else ($row.name | textor) as $name | if $name != \"\" then $name else ([($row.firstName | textor), ($row.lastName | textor)] | map(select(. != \"\")) | join(\" \")) end end; def companyof: if . == null then \"\" else ((.company | textor) as $a | if $a != \"\" then $a else (.companyName | textor) end) end; def result: if ((.bundleType as $t | [\"@cinatra-ai/campaigns:email-draft-bundle\", \"@cinatra-ai/dynamic:email-drafts-bundle\", \"@cinatra-ai/dynamic:approved-email-draft-bundle\"] | index([$t])) == null) or (.bundle | type) != \"object\" then {sentence: \"The approved draft bundle of this run is not a draft bundle.\"} else (.list | rowsof) as $R | (.bundle | draftsof) as $D | .emailBodies as $B | if ($R | length) > 50 then {sentence: \"TOO_MANY_RECIPIENTS: The run hands in \\($R | length) confirmed recipients; one send takes at most 50.\"} elif ($D | length) == 0 then {sentence: \"The approved draft bundle of this run holds no draft, so there is nothing to send.\"} elif ($D | length) > 50 then {sentence: \"TOO_MANY_DRAFTS: The run hands in \\($D | length) approved drafts; one send takes at most 50.\"} elif ($B | type) != \"array\" or ($B | length) == 0 or ($B | length) > 50 then {sentence: \"The run hands in no email bodies; it must hand in the approved body of each draft it mails.\"} else [range(0; $B | length) as $i | $B[$i] as $b | {position: ($i + 1), artifactId: (if ($b | type) == \"object\" then ($b.artifactId | trimmed) else null end), rev: (if ($b | type) == \"object\" then ($b.representationRevisionId | trimmed) else null end), contactId: (if ($b | type) == \"object\" then ($b.contactId | trimmed) else null end)}] as $H | (first(range(0; $H | length) as $i | $H[$i] as $h | if $h.artifactId == null or $h.rev == null then \"Email body \\($h.position) of this run names no artifact revision.\" elif any($H[0:$i][]; .artifactId == $h.artifactId) then \"Email body \\($h.position) of this run names artifact \\($h.artifactId) a second time.\" else empty end) // null) as $s1 | if $s1 != null then {sentence: $s1} else (first(range(0; $D | length) as $i | $D[$i] as $d | if ($d | type) != \"object\" then \"Approved draft \\($i + 1) of this run is not a draft.\" else ($d | contactkey) as $c | if $c == null then empty else (first(range(0; $i) | select(($D[.] | contactkey) == $c)) // null) as $j | if $j == null then empty else \"Approved drafts \\($j + 1) and \\($i + 1) of this run are both for contact \\($c), so no body can be joined to exactly one of them.\" end end end) // null) as $s2 | if $s2 != null then {sentence: $s2} else [range(0; $D | length) as $i | $D[$i] as $d | {position: ($i + 1), contact: ($d | contactkey), address: ($d | sendaddress($R)), draft: $d}] as $E | ($H | map(select(.contactId != null)) | length) as $named | (if $named != 0 and $named != ($H | length) then \"Some email bodies of this run name the contact of their draft and some do not, so they cannot be joined to their drafts.\" elif $named == 0 then (if ($H | length) != ($D | length) then \"The run hands in \\($H | length) email bodies for \\($D | length) approved drafts; bodies that name no contact must be one for each draft, in draft order.\" else null end) else (first(range(0; $H | length) as $k | $H[$k] as $h | (first(range(0; $k) | select($H[.].contactId == $h.contactId)) // null) as $e | if $e != null then \"Email bodies \\($H[$e].position) and \\($h.position) of this run are both for contact \\($h.contactId).\" elif (first($E[] | select(.contact == $h.contactId)) // null) == null then \"Email body \\($h.position) of this run is for contact \\($h.contactId), which no approved draft of this run names.\" else empty end) // null) end) as $s3 | if $s3 != null then {sentence: $s3} else [range(0; $E | length) as $i | $E[$i] + {body: (if $named == 0 then $H[$i] else (first($H[] | select(.contactId == $E[$i].contact)) // null) end)}] | map(select(.address != null)) as $M | (first($M[] | if .contact == null then \"Approved draft \\(.position) of this run has an address but names no contact, so the send cannot join its approved body to it.\" elif .body == null then \"Approved draft \\(.position) of this run has an address but no approved body.\" elif (.draft | subjectof) == null then \"SUBJECT_MISSING: Approved draft \\(.position) of this run has an address but no subject, so the publish card cannot show the subject of its email.\" else empty end) // null) as $s4 | if $s4 != null then {sentence: $s4} elif ($M | length) == 0 then {sentence: \"No approved draft of this run has an address, so the send would mail nothing.\"} elif ($M | length) > 50 then {sentence: \"TOO_MANY_MAILED_DRAFTS: The run would mail \\($M | length) approved drafts; one send takes the approved bodies of at most 50.\"} else ($M | map(. as $m | ($m.draft | rowof($R; $m.address)) as $row | {draftPosition: $m.position, bodyPosition: $m.body.position, artifactId: $m.body.artifactId, representationRevisionId: $m.body.rev, contactId: $m.contact, address: $m.address, subject: ($m.draft | subjectof), body: ($m.draft | sendbody), name: ($m.draft | nameof($row)), company: ($row | companyof)})) as $P | {verdict: \"ok\", plan: $P, references: ($P | map({artifactId, representationRevisionId}))} end end end end end end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
+            "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def draftsof: if (.drafts | type) == \"array\" then .drafts elif (.confirmedRecipients | type) == \"array\" then .confirmedRecipients else [] end; def rowsof: if (.confirmedRecipients | type) == \"array\" then .confirmedRecipients elif (.recipients | type) == \"array\" then .recipients else [] end; def sendaddress($rows): . as $d | (if ($d.recipientEmail | truthy) then $d.recipientEmail elif ($d.email | truthy) then $d.email else ($d | contactkey) as $c | if $c == null then null else (first($rows[] | select(type == \"object\" and contactkey == $c)) // null) as $m | if $m == null then null elif ($m.email | truthy) then $m.email elif ($m.recipientEmail | truthy) then $m.recipientEmail else null end end end) | trimmed; def subjectof: if (.subject | type) == \"string\" and ((.subject | jstrim) != \"\") then .subject else null end; def sendbody: if .body != null then .body elif .bodyHtml != null then .bodyHtml else \"\" end; def rowof($rows; $address): (contactkey) as $c | ((first($rows[] | select(type == \"object\" and $c != null and contactkey == $c)) // first($rows[] | select(type == \"object\" and any(.email, .recipientEmail; trimmed == $address)))) // null); def nameof($row): (.recipientName | textor) as $own | if $own != \"\" then $own elif $row == null then \"\" else ($row.name | textor) as $name | if $name != \"\" then $name else ([($row.firstName | textor), ($row.lastName | textor)] | map(select(. != \"\")) | join(\" \")) end end; def companyof: if . == null then \"\" else ((.company | textor) as $a | if $a != \"\" then $a else (.companyName | textor) end) end; def result: if ((.bundleType as $t | [\"@cinatra-ai/campaigns:email-draft-bundle\", \"@cinatra-ai/dynamic:email-drafts-bundle\", \"@cinatra-ai/dynamic:approved-email-draft-bundle\"] | index([$t])) == null) or (.bundle | type) != \"object\" then {sentence: \"The approved draft bundle of this run is not a draft bundle.\"} else (.list | rowsof) as $R | (.bundle | draftsof) as $D | .emailBodies as $B | if ($R | length) > 50 then {sentence: \"TOO_MANY_RECIPIENTS: The run hands in \\($R | length) confirmed recipients; one send takes at most 50.\"} elif ($D | length) == 0 then {sentence: \"The approved draft bundle of this run holds no draft, so there is nothing to send.\"} elif ($D | length) > 50 then {sentence: \"TOO_MANY_DRAFTS: The run hands in \\($D | length) approved drafts; one send takes at most 50.\"} elif ($B | type) != \"array\" or ($B | length) == 0 or ($B | length) > 50 then {sentence: \"The run hands in no email bodies; it must hand in the approved body of each draft it mails.\"} else [range(0; $B | length) as $i | $B[$i] as $b | {position: ($i + 1), artifactId: (if ($b | type) == \"object\" then ($b.artifactId | trimmed) else null end), rev: (if ($b | type) == \"object\" then ($b.representationRevisionId | trimmed) else null end), contactId: (if ($b | type) == \"object\" then ($b.contactId | trimmed) else null end)}] as $H | (first(range(0; $H | length) as $i | $H[$i] as $h | if $h.artifactId == null or $h.rev == null then \"Email body \\($h.position) of this run names no artifact revision.\" elif any($H[0:$i][]; .artifactId == $h.artifactId) then \"Email body \\($h.position) of this run names artifact \\($h.artifactId) a second time.\" else empty end) // null) as $s1 | if $s1 != null then {sentence: $s1} else (first(range(0; $D | length) as $i | $D[$i] as $d | if ($d | type) != \"object\" then \"Approved draft \\($i + 1) of this run is not a draft.\" else ($d | contactkey) as $c | if $c == null then empty else (first(range(0; $i) | select(($D[.] | contactkey) == $c)) // null) as $j | if $j == null then empty else \"Approved drafts \\($j + 1) and \\($i + 1) of this run are both for contact \\($c), so no body can be joined to exactly one of them.\" end end end) // null) as $s2 | if $s2 != null then {sentence: $s2} else [range(0; $D | length) as $i | $D[$i] as $d | {position: ($i + 1), contact: ($d | contactkey), address: ($d | sendaddress($R)), draft: $d}] as $E | ($H | map(select(.contactId != null)) | length) as $named | (if $named != 0 and $named != ($H | length) then \"Some email bodies of this run name the contact of their draft and some do not, so they cannot be joined to their drafts.\" elif $named == 0 then (if ($H | length) != ($D | length) then \"The run hands in \\($H | length) email bodies for \\($D | length) approved drafts; bodies that name no contact must be one for each draft, in draft order.\" else null end) else (first(range(0; $H | length) as $k | $H[$k] as $h | (first(range(0; $k) | select($H[.].contactId == $h.contactId)) // null) as $e | if $e != null then \"Email bodies \\($H[$e].position) and \\($h.position) of this run are both for contact \\($h.contactId).\" elif (first($E[] | select(.contact == $h.contactId)) // null) == null then \"Email body \\($h.position) of this run is for contact \\($h.contactId), which no approved draft of this run names.\" else empty end) // null) end) as $s3 | if $s3 != null then {sentence: $s3} else [range(0; $E | length) as $i | $E[$i] + {body: (if $named == 0 then $H[$i] else (first($H[] | select(.contactId == $E[$i].contact)) // null) end)}] | map(select(.address != null)) as $M | (first($M[] | if .contact == null then \"Approved draft \\(.position) of this run has an address but names no contact, so the send cannot join its approved body to it.\" elif .body == null then \"Approved draft \\(.position) of this run has an address but no approved body.\" elif (.draft | subjectof) == null then \"SUBJECT_MISSING: Approved draft \\(.position) of this run has an address but no subject, so the publish card cannot show the subject of its email.\" else empty end) // null) as $s4 | if $s4 != null then {sentence: $s4} elif ($M | length) == 0 then {sentence: \"No approved draft of this run has an address, so the send would mail nothing.\"} elif ($M | length) > 50 then {sentence: \"TOO_MANY_MAILED_DRAFTS: The run would mail \\($M | length) approved drafts; one send takes the approved bodies of at most 50.\"} else ($M | map(. as $m | ($m.draft | rowof($R; $m.address)) as $row | {draftPosition: $m.position, bodyPosition: $m.body.position, artifactId: $m.body.artifactId, representationRevisionId: $m.body.rev, contactId: $m.contact, address: $m.address, subject: ($m.draft | subjectof), body: ($m.draft | sendbody), name: ($m.draft | nameof($row)), company: ($row | companyof)})) as $P | {verdict: \"ok\", plan: $P, references: ($P | map({artifactId, representationRevisionId}))} end end end end end end; result | .sentence // \"\"",
+            "plan": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def draftsof: if (.drafts | type) == \"array\" then .drafts elif (.confirmedRecipients | type) == \"array\" then .confirmedRecipients else [] end; def rowsof: if (.confirmedRecipients | type) == \"array\" then .confirmedRecipients elif (.recipients | type) == \"array\" then .recipients else [] end; def sendaddress($rows): . as $d | (if ($d.recipientEmail | truthy) then $d.recipientEmail elif ($d.email | truthy) then $d.email else ($d | contactkey) as $c | if $c == null then null else (first($rows[] | select(type == \"object\" and contactkey == $c)) // null) as $m | if $m == null then null elif ($m.email | truthy) then $m.email elif ($m.recipientEmail | truthy) then $m.recipientEmail else null end end end) | trimmed; def subjectof: if (.subject | type) == \"string\" and ((.subject | jstrim) != \"\") then .subject else null end; def sendbody: if .body != null then .body elif .bodyHtml != null then .bodyHtml else \"\" end; def rowof($rows; $address): (contactkey) as $c | ((first($rows[] | select(type == \"object\" and $c != null and contactkey == $c)) // first($rows[] | select(type == \"object\" and any(.email, .recipientEmail; trimmed == $address)))) // null); def nameof($row): (.recipientName | textor) as $own | if $own != \"\" then $own elif $row == null then \"\" else ($row.name | textor) as $name | if $name != \"\" then $name else ([($row.firstName | textor), ($row.lastName | textor)] | map(select(. != \"\")) | join(\" \")) end end; def companyof: if . == null then \"\" else ((.company | textor) as $a | if $a != \"\" then $a else (.companyName | textor) end) end; def result: if ((.bundleType as $t | [\"@cinatra-ai/campaigns:email-draft-bundle\", \"@cinatra-ai/dynamic:email-drafts-bundle\", \"@cinatra-ai/dynamic:approved-email-draft-bundle\"] | index([$t])) == null) or (.bundle | type) != \"object\" then {sentence: \"The approved draft bundle of this run is not a draft bundle.\"} else (.list | rowsof) as $R | (.bundle | draftsof) as $D | .emailBodies as $B | if ($R | length) > 50 then {sentence: \"TOO_MANY_RECIPIENTS: The run hands in \\($R | length) confirmed recipients; one send takes at most 50.\"} elif ($D | length) == 0 then {sentence: \"The approved draft bundle of this run holds no draft, so there is nothing to send.\"} elif ($D | length) > 50 then {sentence: \"TOO_MANY_DRAFTS: The run hands in \\($D | length) approved drafts; one send takes at most 50.\"} elif ($B | type) != \"array\" or ($B | length) == 0 or ($B | length) > 50 then {sentence: \"The run hands in no email bodies; it must hand in the approved body of each draft it mails.\"} else [range(0; $B | length) as $i | $B[$i] as $b | {position: ($i + 1), artifactId: (if ($b | type) == \"object\" then ($b.artifactId | trimmed) else null end), rev: (if ($b | type) == \"object\" then ($b.representationRevisionId | trimmed) else null end), contactId: (if ($b | type) == \"object\" then ($b.contactId | trimmed) else null end)}] as $H | (first(range(0; $H | length) as $i | $H[$i] as $h | if $h.artifactId == null or $h.rev == null then \"Email body \\($h.position) of this run names no artifact revision.\" elif any($H[0:$i][]; .artifactId == $h.artifactId) then \"Email body \\($h.position) of this run names artifact \\($h.artifactId) a second time.\" else empty end) // null) as $s1 | if $s1 != null then {sentence: $s1} else (first(range(0; $D | length) as $i | $D[$i] as $d | if ($d | type) != \"object\" then \"Approved draft \\($i + 1) of this run is not a draft.\" else ($d | contactkey) as $c | if $c == null then empty else (first(range(0; $i) | select(($D[.] | contactkey) == $c)) // null) as $j | if $j == null then empty else \"Approved drafts \\($j + 1) and \\($i + 1) of this run are both for contact \\($c), so no body can be joined to exactly one of them.\" end end end) // null) as $s2 | if $s2 != null then {sentence: $s2} else [range(0; $D | length) as $i | $D[$i] as $d | {position: ($i + 1), contact: ($d | contactkey), address: ($d | sendaddress($R)), draft: $d}] as $E | ($H | map(select(.contactId != null)) | length) as $named | (if $named != 0 and $named != ($H | length) then \"Some email bodies of this run name the contact of their draft and some do not, so they cannot be joined to their drafts.\" elif $named == 0 then (if ($H | length) != ($D | length) then \"The run hands in \\($H | length) email bodies for \\($D | length) approved drafts; bodies that name no contact must be one for each draft, in draft order.\" else null end) else (first(range(0; $H | length) as $k | $H[$k] as $h | (first(range(0; $k) | select($H[.].contactId == $h.contactId)) // null) as $e | if $e != null then \"Email bodies \\($H[$e].position) and \\($h.position) of this run are both for contact \\($h.contactId).\" elif (first($E[] | select(.contact == $h.contactId)) // null) == null then \"Email body \\($h.position) of this run is for contact \\($h.contactId), which no approved draft of this run names.\" else empty end) // null) end) as $s3 | if $s3 != null then {sentence: $s3} else [range(0; $E | length) as $i | $E[$i] + {body: (if $named == 0 then $H[$i] else (first($H[] | select(.contactId == $E[$i].contact)) // null) end)}] | map(select(.address != null)) as $M | (first($M[] | if .contact == null then \"Approved draft \\(.position) of this run has an address but names no contact, so the send cannot join its approved body to it.\" elif .body == null then \"Approved draft \\(.position) of this run has an address but no approved body.\" elif (.draft | subjectof) == null then \"SUBJECT_MISSING: Approved draft \\(.position) of this run has an address but no subject, so the publish card cannot show the subject of its email.\" else empty end) // null) as $s4 | if $s4 != null then {sentence: $s4} elif ($M | length) == 0 then {sentence: \"No approved draft of this run has an address, so the send would mail nothing.\"} elif ($M | length) > 50 then {sentence: \"TOO_MANY_MAILED_DRAFTS: The run would mail \\($M | length) approved drafts; one send takes the approved bodies of at most 50.\"} else ($M | map(. as $m | ($m.draft | rowof($R; $m.address)) as $row | {draftPosition: $m.position, bodyPosition: $m.body.position, artifactId: $m.body.artifactId, representationRevisionId: $m.body.rev, contactId: $m.contact, address: $m.address, subject: ($m.draft | subjectof), body: ($m.draft | sendbody), name: ($m.draft | nameof($row)), company: ($row | companyof)})) as $P | {verdict: \"ok\", plan: $P, references: ($P | map({artifactId, representationRevisionId}))} end end end end end end; result | .plan",
+            "references": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def draftsof: if (.drafts | type) == \"array\" then .drafts elif (.confirmedRecipients | type) == \"array\" then .confirmedRecipients else [] end; def rowsof: if (.confirmedRecipients | type) == \"array\" then .confirmedRecipients elif (.recipients | type) == \"array\" then .recipients else [] end; def sendaddress($rows): . as $d | (if ($d.recipientEmail | truthy) then $d.recipientEmail elif ($d.email | truthy) then $d.email else ($d | contactkey) as $c | if $c == null then null else (first($rows[] | select(type == \"object\" and contactkey == $c)) // null) as $m | if $m == null then null elif ($m.email | truthy) then $m.email elif ($m.recipientEmail | truthy) then $m.recipientEmail else null end end end) | trimmed; def subjectof: if (.subject | type) == \"string\" and ((.subject | jstrim) != \"\") then .subject else null end; def sendbody: if .body != null then .body elif .bodyHtml != null then .bodyHtml else \"\" end; def rowof($rows; $address): (contactkey) as $c | ((first($rows[] | select(type == \"object\" and $c != null and contactkey == $c)) // first($rows[] | select(type == \"object\" and any(.email, .recipientEmail; trimmed == $address)))) // null); def nameof($row): (.recipientName | textor) as $own | if $own != \"\" then $own elif $row == null then \"\" else ($row.name | textor) as $name | if $name != \"\" then $name else ([($row.firstName | textor), ($row.lastName | textor)] | map(select(. != \"\")) | join(\" \")) end end; def companyof: if . == null then \"\" else ((.company | textor) as $a | if $a != \"\" then $a else (.companyName | textor) end) end; def result: if ((.bundleType as $t | [\"@cinatra-ai/campaigns:email-draft-bundle\", \"@cinatra-ai/dynamic:email-drafts-bundle\", \"@cinatra-ai/dynamic:approved-email-draft-bundle\"] | index([$t])) == null) or (.bundle | type) != \"object\" then {sentence: \"The approved draft bundle of this run is not a draft bundle.\"} else (.list | rowsof) as $R | (.bundle | draftsof) as $D | .emailBodies as $B | if ($R | length) > 50 then {sentence: \"TOO_MANY_RECIPIENTS: The run hands in \\($R | length) confirmed recipients; one send takes at most 50.\"} elif ($D | length) == 0 then {sentence: \"The approved draft bundle of this run holds no draft, so there is nothing to send.\"} elif ($D | length) > 50 then {sentence: \"TOO_MANY_DRAFTS: The run hands in \\($D | length) approved drafts; one send takes at most 50.\"} elif ($B | type) != \"array\" or ($B | length) == 0 or ($B | length) > 50 then {sentence: \"The run hands in no email bodies; it must hand in the approved body of each draft it mails.\"} else [range(0; $B | length) as $i | $B[$i] as $b | {position: ($i + 1), artifactId: (if ($b | type) == \"object\" then ($b.artifactId | trimmed) else null end), rev: (if ($b | type) == \"object\" then ($b.representationRevisionId | trimmed) else null end), contactId: (if ($b | type) == \"object\" then ($b.contactId | trimmed) else null end)}] as $H | (first(range(0; $H | length) as $i | $H[$i] as $h | if $h.artifactId == null or $h.rev == null then \"Email body \\($h.position) of this run names no artifact revision.\" elif any($H[0:$i][]; .artifactId == $h.artifactId) then \"Email body \\($h.position) of this run names artifact \\($h.artifactId) a second time.\" else empty end) // null) as $s1 | if $s1 != null then {sentence: $s1} else (first(range(0; $D | length) as $i | $D[$i] as $d | if ($d | type) != \"object\" then \"Approved draft \\($i + 1) of this run is not a draft.\" else ($d | contactkey) as $c | if $c == null then empty else (first(range(0; $i) | select(($D[.] | contactkey) == $c)) // null) as $j | if $j == null then empty else \"Approved drafts \\($j + 1) and \\($i + 1) of this run are both for contact \\($c), so no body can be joined to exactly one of them.\" end end end) // null) as $s2 | if $s2 != null then {sentence: $s2} else [range(0; $D | length) as $i | $D[$i] as $d | {position: ($i + 1), contact: ($d | contactkey), address: ($d | sendaddress($R)), draft: $d}] as $E | ($H | map(select(.contactId != null)) | length) as $named | (if $named != 0 and $named != ($H | length) then \"Some email bodies of this run name the contact of their draft and some do not, so they cannot be joined to their drafts.\" elif $named == 0 then (if ($H | length) != ($D | length) then \"The run hands in \\($H | length) email bodies for \\($D | length) approved drafts; bodies that name no contact must be one for each draft, in draft order.\" else null end) else (first(range(0; $H | length) as $k | $H[$k] as $h | (first(range(0; $k) | select($H[.].contactId == $h.contactId)) // null) as $e | if $e != null then \"Email bodies \\($H[$e].position) and \\($h.position) of this run are both for contact \\($h.contactId).\" elif (first($E[] | select(.contact == $h.contactId)) // null) == null then \"Email body \\($h.position) of this run is for contact \\($h.contactId), which no approved draft of this run names.\" else empty end) // null) end) as $s3 | if $s3 != null then {sentence: $s3} else [range(0; $E | length) as $i | $E[$i] + {body: (if $named == 0 then $H[$i] else (first($H[] | select(.contactId == $E[$i].contact)) // null) end)}] | map(select(.address != null)) as $M | (first($M[] | if .contact == null then \"Approved draft \\(.position) of this run has an address but names no contact, so the send cannot join its approved body to it.\" elif .body == null then \"Approved draft \\(.position) of this run has an address but no approved body.\" elif (.draft | subjectof) == null then \"SUBJECT_MISSING: Approved draft \\(.position) of this run has an address but no subject, so the publish card cannot show the subject of its email.\" else empty end) // null) as $s4 | if $s4 != null then {sentence: $s4} elif ($M | length) == 0 then {sentence: \"No approved draft of this run has an address, so the send would mail nothing.\"} elif ($M | length) > 50 then {sentence: \"TOO_MANY_MAILED_DRAFTS: The run would mail \\($M | length) approved drafts; one send takes the approved bodies of at most 50.\"} else ($M | map(. as $m | ($m.draft | rowof($R; $m.address)) as $row | {draftPosition: $m.position, bodyPosition: $m.body.position, artifactId: $m.body.artifactId, representationRevisionId: $m.body.rev, contactId: $m.contact, address: $m.address, subject: ($m.draft | subjectof), body: ($m.draft | sendbody), name: ($m.draft | nameof($row)), company: ($row | companyof)})) as $P | {verdict: \"ok\", plan: $P, references: ($P | map({artifactId, representationRevisionId}))} end end end end end end; result | .references"
+          },
+          "llm_config": null,
+          "retry": false,
+          "component_plugin_name": "NodesPlugin",
+          "component_plugin_version": "26.1.0"
+        },
+        "email-delivery-agent__send_join_branch": {
+          "component_type": "BranchingNode",
+          "id": "email-delivery-agent__send_join_branch",
+          "name": "Read the bodies only for a join that holds",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "ok goes on to read_send_bodies; every other verdict goes to send_join_refuse, which fails the run with the check's sentence. No body is read."
+            }
+          },
+          "inputs": [
+            {
+              "title": "verdict",
+              "type": "string"
+            }
+          ],
+          "outputs": [],
+          "branches": [
+            "default",
+            "ok"
+          ],
+          "mapping": {
+            "ok": "ok"
+          }
+        },
+        "email-delivery-agent__send_join_refuse": {
+          "component_type": "ApiNode",
+          "id": "email-delivery-agent__send_join_refuse",
+          "name": "Fail the run with the sentence of send_join",
+          "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+          "http_method": "POST",
+          "data": {
+            "tool": "run_refuse",
+            "input": {
+              "sentence": "{{ sentence }}"
+            },
+            "agent_run_id": "{{ agent_run_id }}"
+          },
+          "inputs": [
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            },
+            {
+              "title": "agent_run_id",
+              "type": "string",
+              "default": ""
+            }
+          ],
+          "outputs": [
+            {
+              "title": "ok",
+              "type": "boolean",
+              "default": false
+            }
+          ],
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "packageName": "@cinatra-ai/email-delivery-agent",
+              "description": "Calls the application's run_refuse with the sentence of send_join. The application answers run_refuse as it answers a tool module's refusal, so this step fails and the run ends as failed with that sentence, before the publish card. It reads and writes nothing."
+            }
+          }
+        },
+        "email-delivery-agent__send_join_refused": {
+          "component_type": "OutputMessageNode",
+          "id": "email-delivery-agent__send_join_refused",
+          "name": "Nothing is sent",
+          "inputs": [
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            }
+          ],
+          "message": "{{ sentence }}",
+          "metadata": {
+            "cinatra": {
+              "purpose": "plain-language-ending-of-a-refused-send-read",
+              "description": "Reached only if the run_refuse step before it does not fail the run: the same sentence as the closing message, then the end. The send is never reached from here."
+            }
+          }
+        },
+        "email-delivery-agent__read_send_bodies": {
+          "component_type": "ApiNode",
+          "id": "email-delivery-agent__read_send_bodies",
+          "name": "Read the approved body of each mailed draft",
+          "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+          "http_method": "POST",
+          "data": {
+            "tool": "artifact_content_read",
+            "input": {
+              "references": "{# pyagentspec-input-hint (do not remove): {{ references }} #}{{ references | tojson }}",
+              "objectType": "@cinatra-ai/email:body",
+              "maxBytes": 262144
+            },
+            "agent_run_id": "{{ agent_run_id }}"
+          },
+          "inputs": [
+            {
+              "title": "references",
+              "type": "array",
+              "default": []
+            },
+            {
+              "title": "agent_run_id",
+              "type": "string",
+              "default": ""
+            }
+          ],
+          "outputs": [
+            {
+              "title": "contents",
+              "type": "array",
+              "default": []
+            }
+          ],
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "packageName": "@cinatra-ai/email-delivery-agent",
+              "description": "Reads, through the host's batch artifact_content_read, the text of the approved body revision of each mailed draft and of no other draft, in the plan's order, each read as an email body (@cinatra-ai/email:body) and bounded to 256 KiB; the host bounds the batch to 1 MiB of text in all. An entry the host cannot read answers no text, and resolve_send refuses it. It writes nothing."
+            }
+          }
+        },
+        "email-delivery-agent__resolve_send_wrap": {
+          "component_type": "PluginTemplateNode",
+          "id": "email-delivery-agent__resolve_send_wrap",
+          "name": "Hand the plan, the read bodies and the call to action to the comparison",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "Hands the join's plan, the bodies read and the run's call to action to resolve_send as ONE JSON object, every backtick written as \\u0060. It reads nothing and calls nothing."
+            }
+          },
+          "inputs": [
+            {
+              "title": "plan",
+              "type": "array",
+              "default": []
+            },
+            {
+              "title": "contents",
+              "type": "array",
+              "default": []
+            },
+            {
+              "title": "callToAction",
+              "type": "string"
+            }
+          ],
+          "outputs": [
+            {
+              "title": "output",
+              "type": "string"
+            }
+          ],
+          "branches": [
+            "next"
+          ],
+          "input_mapping": {},
+          "output_mapping": {},
+          "template": "{\"plan\": {{ plan | tojson | replace('`', '\\\\u0060') }}, \"contents\": {{ contents | tojson | replace('`', '\\\\u0060') }}, \"callToAction\": {{ callToAction | tojson | replace('`', '\\\\u0060') }}}",
+          "component_plugin_name": "NodesPlugin",
+          "component_plugin_version": "26.1.0"
+        },
+        "email-delivery-agent__resolve_send": {
+          "component_type": "PluginExtractNode",
+          "id": "email-delivery-agent__resolve_send",
+          "name": "Read what the send mails",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "The agent reads the approved draft bundle and the confirmed recipient list, the two references of the run, and resolves them into what the send mails: the recipients (the address of each draft as the send chooses it) and the approved bodies (the body revision the run hands in for each mailed draft, joined to that draft by its contact or, when the bodies name no contact, by its position in the bundle, compared with the body of that draft, with the draft's contact and the address and subject of that draft, the same ones the Recipients line of that draft shows). The send step takes the recipients and the bodies from this step only, so the publish card, and the decision a person releases there, hold what the send mails. It also hands on the call to action the card's Call to action row shows, and only one that the text of every mailed body carries, so the card never shows a call to action the send does not mail. A body that cannot be joined to exactly one draft or is not the body of its draft, a mailed draft without a body, a contact or a subject (SUBJECT_MISSING), one contact or one artifact named twice, more than 50 bodies, drafts or confirmed recipients (TOO_MANY_BODIES, TOO_MANY_DRAFTS, TOO_MANY_RECIPIENTS, counted before anything is read), a bundle with nothing to mail, a run without a call to action (CALL_TO_ACTION_MISSING) or a mailed body without it (CALL_TO_ACTION_NOT_IN_EMAIL) ends the run before the card. The read happens in generic steps: objects_read for the list and the bundle, the host's batch artifact_content_read for the body of each mailed draft and no other body, jq checks in between, and run_refuse for a refusal; this step compares each body read with its draft (trailing white space aside) and checks the call to action, then answers ok with the three values, or the sentence the run fails with. Nothing is written.",
+              "packageName": "@cinatra-ai/email-delivery-agent",
+              "publishes": false
+            }
+          },
+          "inputs": [
+            {
+              "title": "text",
+              "type": "string"
+            }
+          ],
+          "outputs": [
+            {
+              "title": "verdict",
+              "type": "string",
+              "default": ""
+            },
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            },
+            {
+              "title": "recipients",
+              "type": "array",
+              "description": "One line per draft the send mails, in draft order: the artifact id of its approved body (the same as the entry of the Emails list at the same position), the name, the address the send addresses it to, the company and the subject of the draft. When the workspace's development-mode recipient override is on, the email pipeline mails the override address instead; this list does not show it.",
+              "json_schema": {
+                "type": "array",
+                "maxItems": 50,
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "artifactId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "company": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "default": []
+            },
+            {
+              "title": "emailBodies",
+              "type": "array",
+              "description": "The approved body of each draft the send mails, in draft order: its artifact revision, compared with the body of its draft, the contact of that draft, and the address and the subject of that draft as the Recipients list shows them. The publish card's Emails row shows it, and the Recipients list has one line for each entry, at the same position and with the same artifact id. The send step calls email_send once per entry with the entry's two ids only; the host takes the address and the subject from the Recipients line that carries the entry's artifact id and the text from the entry's revision, all from the publish decision a person released.",
+              "json_schema": {
+                "type": "array",
+                "maxItems": 50,
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "artifactId": {
+                      "type": "string"
+                    },
+                    "representationRevisionId": {
+                      "type": "string"
+                    },
+                    "contactId": {
+                      "type": "string"
+                    },
+                    "recipientEmail": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "artifactId",
+                    "representationRevisionId",
+                    "contactId",
+                    "recipientEmail",
+                    "subject"
+                  ]
+                }
+              },
+              "default": []
+            },
+            {
+              "title": "callToAction",
+              "type": "string",
+              "description": "The call to action the run names, trimmed, handed on only when the text of every body the send mails carries it. The publish card's Call to action row shows it.",
+              "default": ""
+            }
+          ],
+          "branches": [
+            "next"
+          ],
+          "input_mapping": {},
+          "output_mapping": {},
+          "output_values": {
+            "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: (.callToAction | trimmed) as $cta | (.plan // []) as $P | (if (.contents | type) == \"array\" then .contents else [] end) as $C | if $cta == null or ($P | type) != \"array\" or ($P | length) == 0 then {sentence: \"The emails of this run could not be checked, so nothing is sent.\"} else (first(range(0; $P | length) as $i | $P[$i] as $p | ($C[$i] // null) as $c | if ($c | type) != \"object\" or $c.artifactId != $p.artifactId or ($c.text | type) != \"string\" then (if ($c | type) == \"object\" and $c.artifactId == $p.artifactId and $c.reason == \"total-cap\" then \"Email body \\($p.bodyPosition) of this run is too long to compare with its draft.\" else \"Email body \\($p.bodyPosition) of this run is not an email body.\" end) elif $c.truncated == true then \"Email body \\($p.bodyPosition) of this run is too long to compare with its draft.\" elif $c.representationRevisionId != $p.representationRevisionId then \"Email body \\($p.bodyPosition) of this run was read at another revision.\" elif ($p.body | type) != \"string\" or (($c.text | notrail) != ($p.body | notrail)) then \"Email body \\($p.bodyPosition) of this run is not the body of approved draft \\($p.draftPosition), which is the body the send mails.\" elif (($c.text | notrail) | index($cta)) == null then \"CALL_TO_ACTION_NOT_IN_EMAIL: Email body \\($p.bodyPosition) of this run does not carry the call to action of the run, so the publish card would show a call to action that the send does not mail.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: ($P | map({artifactId, name, email: .address, company, subject})), emailBodies: ($P | map({artifactId, representationRevisionId, contactId, recipientEmail: .address, subject})), callToAction: $cta} end end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
+            "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: (.callToAction | trimmed) as $cta | (.plan // []) as $P | (if (.contents | type) == \"array\" then .contents else [] end) as $C | if $cta == null or ($P | type) != \"array\" or ($P | length) == 0 then {sentence: \"The emails of this run could not be checked, so nothing is sent.\"} else (first(range(0; $P | length) as $i | $P[$i] as $p | ($C[$i] // null) as $c | if ($c | type) != \"object\" or $c.artifactId != $p.artifactId or ($c.text | type) != \"string\" then (if ($c | type) == \"object\" and $c.artifactId == $p.artifactId and $c.reason == \"total-cap\" then \"Email body \\($p.bodyPosition) of this run is too long to compare with its draft.\" else \"Email body \\($p.bodyPosition) of this run is not an email body.\" end) elif $c.truncated == true then \"Email body \\($p.bodyPosition) of this run is too long to compare with its draft.\" elif $c.representationRevisionId != $p.representationRevisionId then \"Email body \\($p.bodyPosition) of this run was read at another revision.\" elif ($p.body | type) != \"string\" or (($c.text | notrail) != ($p.body | notrail)) then \"Email body \\($p.bodyPosition) of this run is not the body of approved draft \\($p.draftPosition), which is the body the send mails.\" elif (($c.text | notrail) | index($cta)) == null then \"CALL_TO_ACTION_NOT_IN_EMAIL: Email body \\($p.bodyPosition) of this run does not carry the call to action of the run, so the publish card would show a call to action that the send does not mail.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: ($P | map({artifactId, name, email: .address, company, subject})), emailBodies: ($P | map({artifactId, representationRevisionId, contactId, recipientEmail: .address, subject})), callToAction: $cta} end end; result | .sentence // \"\"",
+            "recipients": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: (.callToAction | trimmed) as $cta | (.plan // []) as $P | (if (.contents | type) == \"array\" then .contents else [] end) as $C | if $cta == null or ($P | type) != \"array\" or ($P | length) == 0 then {sentence: \"The emails of this run could not be checked, so nothing is sent.\"} else (first(range(0; $P | length) as $i | $P[$i] as $p | ($C[$i] // null) as $c | if ($c | type) != \"object\" or $c.artifactId != $p.artifactId or ($c.text | type) != \"string\" then (if ($c | type) == \"object\" and $c.artifactId == $p.artifactId and $c.reason == \"total-cap\" then \"Email body \\($p.bodyPosition) of this run is too long to compare with its draft.\" else \"Email body \\($p.bodyPosition) of this run is not an email body.\" end) elif $c.truncated == true then \"Email body \\($p.bodyPosition) of this run is too long to compare with its draft.\" elif $c.representationRevisionId != $p.representationRevisionId then \"Email body \\($p.bodyPosition) of this run was read at another revision.\" elif ($p.body | type) != \"string\" or (($c.text | notrail) != ($p.body | notrail)) then \"Email body \\($p.bodyPosition) of this run is not the body of approved draft \\($p.draftPosition), which is the body the send mails.\" elif (($c.text | notrail) | index($cta)) == null then \"CALL_TO_ACTION_NOT_IN_EMAIL: Email body \\($p.bodyPosition) of this run does not carry the call to action of the run, so the publish card would show a call to action that the send does not mail.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: ($P | map({artifactId, name, email: .address, company, subject})), emailBodies: ($P | map({artifactId, representationRevisionId, contactId, recipientEmail: .address, subject})), callToAction: $cta} end end; result | .recipients",
+            "emailBodies": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: (.callToAction | trimmed) as $cta | (.plan // []) as $P | (if (.contents | type) == \"array\" then .contents else [] end) as $C | if $cta == null or ($P | type) != \"array\" or ($P | length) == 0 then {sentence: \"The emails of this run could not be checked, so nothing is sent.\"} else (first(range(0; $P | length) as $i | $P[$i] as $p | ($C[$i] // null) as $c | if ($c | type) != \"object\" or $c.artifactId != $p.artifactId or ($c.text | type) != \"string\" then (if ($c | type) == \"object\" and $c.artifactId == $p.artifactId and $c.reason == \"total-cap\" then \"Email body \\($p.bodyPosition) of this run is too long to compare with its draft.\" else \"Email body \\($p.bodyPosition) of this run is not an email body.\" end) elif $c.truncated == true then \"Email body \\($p.bodyPosition) of this run is too long to compare with its draft.\" elif $c.representationRevisionId != $p.representationRevisionId then \"Email body \\($p.bodyPosition) of this run was read at another revision.\" elif ($p.body | type) != \"string\" or (($c.text | notrail) != ($p.body | notrail)) then \"Email body \\($p.bodyPosition) of this run is not the body of approved draft \\($p.draftPosition), which is the body the send mails.\" elif (($c.text | notrail) | index($cta)) == null then \"CALL_TO_ACTION_NOT_IN_EMAIL: Email body \\($p.bodyPosition) of this run does not carry the call to action of the run, so the publish card would show a call to action that the send does not mail.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: ($P | map({artifactId, name, email: .address, company, subject})), emailBodies: ($P | map({artifactId, representationRevisionId, contactId, recipientEmail: .address, subject})), callToAction: $cta} end end; result | .emailBodies",
+            "callToAction": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def notrail: explode as $e | (first(range(($e | length) - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | ($e[0:$b + 1] | implode); def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def textor: if type == \"string\" then jstrim else \"\" end; def truthy: . != null and . != false and . != 0 and . != \"\"; def contactkey: if type == \"object\" then ((.contactId | trimmed) // (.recipientId | trimmed)) else null end; def result: (.callToAction | trimmed) as $cta | (.plan // []) as $P | (if (.contents | type) == \"array\" then .contents else [] end) as $C | if $cta == null or ($P | type) != \"array\" or ($P | length) == 0 then {sentence: \"The emails of this run could not be checked, so nothing is sent.\"} else (first(range(0; $P | length) as $i | $P[$i] as $p | ($C[$i] // null) as $c | if ($c | type) != \"object\" or $c.artifactId != $p.artifactId or ($c.text | type) != \"string\" then (if ($c | type) == \"object\" and $c.artifactId == $p.artifactId and $c.reason == \"total-cap\" then \"Email body \\($p.bodyPosition) of this run is too long to compare with its draft.\" else \"Email body \\($p.bodyPosition) of this run is not an email body.\" end) elif $c.truncated == true then \"Email body \\($p.bodyPosition) of this run is too long to compare with its draft.\" elif $c.representationRevisionId != $p.representationRevisionId then \"Email body \\($p.bodyPosition) of this run was read at another revision.\" elif ($p.body | type) != \"string\" or (($c.text | notrail) != ($p.body | notrail)) then \"Email body \\($p.bodyPosition) of this run is not the body of approved draft \\($p.draftPosition), which is the body the send mails.\" elif (($c.text | notrail) | index($cta)) == null then \"CALL_TO_ACTION_NOT_IN_EMAIL: Email body \\($p.bodyPosition) of this run does not carry the call to action of the run, so the publish card would show a call to action that the send does not mail.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else {verdict: \"ok\", recipients: ($P | map({artifactId, name, email: .address, company, subject})), emailBodies: ($P | map({artifactId, representationRevisionId, contactId, recipientEmail: .address, subject})), callToAction: $cta} end end; result | .callToAction"
+          },
+          "llm_config": null,
+          "retry": false,
+          "component_plugin_name": "NodesPlugin",
+          "component_plugin_version": "26.1.0"
+        },
+        "email-delivery-agent__resolve_send_branch": {
+          "component_type": "BranchingNode",
+          "id": "email-delivery-agent__resolve_send_branch",
+          "name": "Reach the send only when every mailed body is its draft's",
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "description": "ok goes on to send, the publishing step; every other verdict goes to resolve_send_refuse, which fails the run with the check's sentence before the publish card."
+            }
+          },
+          "inputs": [
+            {
+              "title": "verdict",
+              "type": "string"
+            }
+          ],
+          "outputs": [],
+          "branches": [
+            "default",
+            "ok"
+          ],
+          "mapping": {
+            "ok": "ok"
+          }
+        },
+        "email-delivery-agent__resolve_send_refuse": {
+          "component_type": "ApiNode",
+          "id": "email-delivery-agent__resolve_send_refuse",
+          "name": "Fail the run with the sentence of resolve_send",
+          "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+          "http_method": "POST",
+          "data": {
+            "tool": "run_refuse",
+            "input": {
+              "sentence": "{{ sentence }}"
+            },
+            "agent_run_id": "{{ agent_run_id }}"
+          },
+          "inputs": [
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            },
+            {
+              "title": "agent_run_id",
+              "type": "string",
+              "default": ""
+            }
+          ],
+          "outputs": [
+            {
+              "title": "ok",
+              "type": "boolean",
+              "default": false
+            }
+          ],
+          "metadata": {
+            "cinatra": {
+              "riskClass": "read_only",
+              "requiresApproval": false,
+              "packageName": "@cinatra-ai/email-delivery-agent",
+              "description": "Calls the application's run_refuse with the sentence of resolve_send. The application answers run_refuse as it answers a tool module's refusal, so this step fails and the run ends as failed with that sentence, before the publish card. It reads and writes nothing."
+            }
+          }
+        },
+        "email-delivery-agent__resolve_send_refused": {
+          "component_type": "OutputMessageNode",
+          "id": "email-delivery-agent__resolve_send_refused",
+          "name": "Nothing is sent",
+          "inputs": [
+            {
+              "title": "sentence",
+              "type": "string",
+              "default": "The emails of this run could not be checked, so nothing is sent."
+            }
+          ],
+          "message": "{{ sentence }}",
+          "metadata": {
+            "cinatra": {
+              "purpose": "plain-language-ending-of-a-refused-send-read",
+              "description": "Reached only if the run_refuse step before it does not fail the run: the same sentence as the closing message, then the end. The send is never reached from here."
+            }
+          }
+        },
+        "email-delivery-agent__end": {
+          "component_type": "EndNode",
+          "id": "email-delivery-agent__end",
+          "name": "End",
+          "outputs": [
+            {
+              "title": "recipients",
+              "type": "array",
+              "description": "One line per draft the send mails, in draft order: the artifact id of its approved body (the same as the entry of the Emails list at the same position), the name, the address the send addresses it to, the company and the subject of the draft. When the workspace's development-mode recipient override is on, the email pipeline mails the override address instead; this list does not show it.",
+              "json_schema": {
+                "type": "array",
+                "maxItems": 50,
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "artifactId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "company": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "default": []
+            },
+            {
+              "title": "emailBodies",
+              "type": "array",
+              "description": "The approved body of each draft the send mails, in draft order: its artifact revision, compared with the body of its draft, the contact of that draft, and the address and the subject of that draft as the Recipients list shows them. The publish card's Emails row shows it, and the Recipients list has one line for each entry, at the same position and with the same artifact id. The send step calls email_send once per entry with the entry's two ids only; the host takes the address and the subject from the Recipients line that carries the entry's artifact id and the text from the entry's revision, all from the publish decision a person released.",
+              "json_schema": {
+                "type": "array",
+                "maxItems": 50,
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "artifactId": {
+                      "type": "string"
+                    },
+                    "representationRevisionId": {
+                      "type": "string"
+                    },
+                    "contactId": {
+                      "type": "string"
+                    },
+                    "recipientEmail": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "artifactId",
+                    "representationRevisionId",
+                    "contactId",
+                    "recipientEmail",
+                    "subject"
+                  ]
+                }
+              },
+              "default": []
+            },
+            {
+              "title": "callToAction",
+              "type": "string",
+              "description": "The call to action the run names, trimmed, handed on only when the text of every body the send mails carries it. The publish card's Call to action row shows it.",
+              "default": ""
+            },
+            {
+              "title": "listRef",
+              "type": "string",
+              "default": "",
+              "description": "The saved recipient list, as the reader read it."
+            },
+            {
+              "title": "contents",
+              "type": "array",
+              "default": [],
+              "description": "The text of each released mail as the reader read it, in the order of emailBodies."
+            }
+          ]
+        }
+      }
+    },
+    "plan_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "plan_wrap",
+      "name": "Hand the read first mails and the follow-up days to the plan",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Hands the first mails as read_first_mails answered them, the record of what was handed to the mail connector and the checked follow-up days to plan as ONE JSON object, every backtick written as \\u0060. It reads nothing and calls nothing."
+        }
+      },
+      "inputs": [
+        {
+          "title": "recipients",
+          "default": null
+        },
+        {
+          "title": "emailBodies",
+          "default": null
+        },
+        {
+          "title": "contents",
+          "default": null
+        },
+        {
+          "title": "sendItems",
+          "default": null
+        },
+        {
+          "title": "followUpDays",
+          "default": null
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{\"recipients\": {{ recipients | tojson | replace('`', '\\\\u0060') }}, \"emailBodies\": {{ emailBodies | tojson | replace('`', '\\\\u0060') }}, \"contents\": {{ contents | tojson | replace('`', '\\\\u0060') }}, \"sendItems\": {{ sendItems | tojson | replace('`', '\\\\u0060') }}, \"days\": {{ followUpDays | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
     }
   }
 }

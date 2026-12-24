@@ -1,6 +1,6 @@
 {
   "name": "@cinatra-ai/email-follow-up-agent",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "license": "Apache-2.0",
   "files": [
     "cinatra"
@@ -24,6 +24,16 @@
         },
         "requirement": "required",
         "kind": "artifact"
+      },
+      {
+        "packageName": "@cinatra-ai/email-delivery-agent",
+        "edgeType": "runtime",
+        "versionConstraint": {
+          "kind": "semver-range",
+          "range": "^0.1.9"
+        },
+        "requirement": "required",
+        "kind": "agent"
       }
     ],
     "produces": [

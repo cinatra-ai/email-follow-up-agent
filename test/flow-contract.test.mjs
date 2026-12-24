@@ -86,6 +86,7 @@ test("every node ref, control edge and data edge resolves to a declared componen
     assert.equal(declared.has(id), true, `nodes[] lists undeclared component "${id}"`);
   }
   for (const id of declared) {
+    if (refs[id].component_type === "Flow") continue; // the flow a step runs, not a step
     assert.equal(listed.includes(id), true, `component "${id}" is declared but not listed in nodes[]`);
   }
   assert.equal(listed.includes(oas.start_node.$component_ref), true, "start_node is not in nodes[]");
@@ -99,7 +100,7 @@ test("every node ref, control edge and data edge resolves to a declared componen
     const dst = edge.destination_node.$component_ref;
     assert.equal(declared.has(src), true, `data edge "${edge.name}" has an unknown source_node "${src}"`);
     assert.equal(declared.has(dst), true, `data edge "${edge.name}" has an unknown destination_node "${dst}"`);
-    const srcPorts = (refs[src].outputs ?? []).map((o) => o.title);
+    const srcPorts = ((refs[src].subflow ? refs[refs[src].subflow.$component_ref] : refs[src]).outputs ?? []).map((o) => o.title);
     assert.equal(
       srcPorts.includes(edge.source_output) || src === oas.start_node.$component_ref,
       true,
@@ -121,7 +122,7 @@ test("every node is reachable from start over the control flow", () => {
       }
     }
   }
-  const unreachable = Object.keys(oas.$referenced_components ?? {}).filter((id) => !seen.has(id));
+  const unreachable = Object.entries(oas.$referenced_components ?? {}).filter(([id, n]) => n.component_type !== "Flow" && !seen.has(id)).map(([id]) => id);
   assert.deepEqual(unreachable, [], `unreachable node(s): ${unreachable.join(", ")}`);
 });
 
