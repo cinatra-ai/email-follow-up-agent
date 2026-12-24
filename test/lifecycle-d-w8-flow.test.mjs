@@ -38,7 +38,6 @@ const dataEdges = (oas.data_flow_connections ?? []).map((e) => [
 const countDataEdges = (from, to) => dataEdges.filter(([f, t]) => f === from && t === to).length;
 const outsideComment = (message) => String(message ?? "").replace(/\{#[\s\S]*?#\}/g, "");
 
-const NOT_YET_SENTENCE = "This version ends every run before it writes: the step that reads the first mails comes with the next version.";
 const REVIEW_SENTENCE =
   "The person reviews each mail in a step of the run, and the run waits for that review.";
 
@@ -52,7 +51,13 @@ test("(8) the campaign is a visible pick: shown, required and never defaulted aw
   const flowLevel = oas.inputs.find((i) => i.title === "campaignId");
   assert.ok(flowLevel, "the flow has no campaign input");
   assert.equal(Object.hasOwn(flowLevel, "default"), false, "the flow's campaign input is defaulted away");
-  assert.deepEqual(meta.hidden, ["agent_run_id"]);
+  assert.deepEqual(meta.hidden, [
+    "agent_run_id", "confirmedRecipientsRef", "approvedDraftBundleRef", "emailBodies", "sendItems", "callToAction",
+  ], "what the calling agent hands in is not kept off the start form");
+  for (const title of meta.hidden) {
+    const own = start.inputs.find((i) => i.title === title);
+    assert.ok(own && Object.hasOwn(own, "default"), `${title} is hidden and has no default`);
+  }
 });
 
 test("(10) the review of the mails is a step of the run and the manifest says so", () => {
@@ -64,7 +69,6 @@ test("(10) the review of the mails is a step of the run and the manifest says so
     { extension: "@cinatra-ai/email-artifacts", objectTypeId: "@cinatra-ai/email:body" },
   ]);
   assert.ok(String(pkg.description ?? "").includes(REVIEW_SENTENCE), "the manifest says nothing of the review");
-  assert.ok(String(pkg.description ?? "").includes(NOT_YET_SENTENCE), "the manifest does not say that this version refuses every run");
 });
 
 test("(19) the run ends in plain language, never in the envelope", () => {

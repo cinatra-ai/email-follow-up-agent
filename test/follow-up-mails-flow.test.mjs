@@ -7,12 +7,14 @@
 // each call from a stand-in host. Nothing reaches a network and no mail is sent:
 // the flow has no step that sends.
 //
-// This version refuses every run at its plan step, because the step that reads
-// the first mails comes with the next version; the first arms hold that. The
-// other arms start at the drafting step with a stand-in for what the plan hands
-// on, and run to the end. The stand-in for the model step writes the saved
-// record the step's instructions ask for; the arms break that record in one
-// place each.
+// The first mails are read by the copied steps of the delivery agent, which run
+// here too; delivery-reader-copy.test.mjs holds the copy to its source. The
+// stand-in for the model step writes the saved record the step's instructions
+// ask for; the arms break that record in one place each.
+//
+// A table of first mails goes through this flow and through the delivery agent's
+// own published flow: both take the same mails or neither takes any. The last
+// arms run the delivery agent's check steps on the bundle of one day.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -23,6 +25,7 @@ import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const oas = JSON.parse(readFileSync(join(here, "..", "cinatra", "oas.json"), "utf8"));
+const delivery = JSON.parse(readFileSync(join(here, "fixtures", "email-delivery-agent-0.1.9.oas.json"), "utf8"));
 const refs = oas.$referenced_components;
 
 /** The host's bounds on a refusal sentence (cinatra src/lib/extension-tool-dispatch.ts). */
@@ -33,6 +36,7 @@ const MEMBERS_MAX = 50;
 // ---- the runner ----
 
 class RunRefused extends Error {}
+class HostRefused extends Error {}
 
 const refOf = (r) => r?.$component_ref;
 const TEMPLATE_SLOT = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\|\s*tojson\s*\|\s*replace\('`',\s*'\\\\u0060'\)\s*\}\}/g;
@@ -100,6 +104,7 @@ function trace(flow, { from, stops, given, host, model, review }) {
     if (Object.hasOwn(port, "default")) return [port.title, port.default];
     throw new Error(`${id}.${port.title} has no value`);
   }));
+  const valuesOfInputs = (id, ports) => Object.entries(valuesOf(id, ports));
   const next = (id, branch) => {
     const edges = flow.control_flow_connections.filter((e) => refOf(e.from_node) === id && (e.from_branch ?? undefined) === branch);
     assert.equal(edges.length, 1, `${id} has one edge for ${branch ?? "next"}`);
@@ -107,7 +112,7 @@ function trace(flow, { from, stops, given, host, model, review }) {
   };
   let id = from;
   for (let n = 0; n < 80; n += 1) {
-    if (stops.includes(id)) return { produced, visited, outputs: steps[id] ? valuesOf(id, steps[id].outputs) : {} };
+    if (stops.includes(id)) return { produced, visited, outputs: steps[id].component_type === "EndNode" ? valuesOf(id, steps[id].outputs) : {} };
     visited.push(id);
     const node = steps[id];
     const inputs = valuesOf(id, node.inputs);
@@ -122,7 +127,14 @@ function trace(flow, { from, stops, given, host, model, review }) {
     if (node.component_type === "PluginTemplateNode") set({ output: renderTemplate(node, inputs) });
     else if (node.component_type === "PluginExtractNode") set(extract(node, inputs.text));
     else if (node.component_type === "BranchingNode") branch = Object.hasOwn(node.mapping, inputs.verdict) ? node.mapping[inputs.verdict] : "default";
-    else if (node.component_type === "InputMessageNode") set({ [node.outputs[0].title]: review(node, inputs) });
+    else if (node.component_type === "FlowNode") {
+      const child = steps[refOf(node.subflow)];
+      const first = refOf(child.start_node);
+      const own = Object.fromEntries(valuesOfInputs(id, child.inputs).map(([k, v]) => [`${first}.${k}`, v]));
+      const inner = trace(child, { from: refOf(child.control_flow_connections.find((e) => refOf(e.from_node) === first).to_node), stops: child.nodes.map(refOf).filter((n) => child.$referenced_components[n].component_type === "EndNode"), given: own, host, model, review });
+      visited.push(...inner.visited);
+      for (const [k, v] of Object.entries(inner.outputs)) produced.set(`${id}.${k}`, v);
+    } else if (node.component_type === "InputMessageNode") set({ [node.outputs[0].title]: review(node, inputs) });
     else if (node.component_type === "ApiNode" && node.url.endsWith("/api/llm-bridge")) set(model(fill(node.data, inputs), inputs));
     else if (node.component_type === "ApiNode") {
       const body = fill(node.data, inputs);
@@ -137,6 +149,7 @@ function trace(flow, { from, stops, given, host, model, review }) {
 
 const CTA = "Book a call at https://example.com/call.";
 const LIST_REF = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const FIRST_REF = "6f1c2a9e-3b4d-4e5f-8a7b-1c2d3e4f5a6b";
 const SAVED_REF = "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a";
 const PEOPLE = [
   { contactId: "c-1", name: "Ada Lovelace", email: "ada@example.com", company: "Example One" },
@@ -145,15 +158,36 @@ const PEOPLE = [
 ];
 const peopleOf = (n) => Array.from({ length: n }, (_, i) => ({ contactId: `c-${i + 1}`, name: `Person ${i + 1}`, email: `p${i + 1}@example.com`, company: "Example" }));
 
-/** What the plan step hands on for a campaign, and the days and ids of the run. */
+/** The records as the outreach run saves them, the released text of each first mail and what the outreach agent hands in. */
 function campaign(people = PEOPLE, days = [3, 7]) {
+  const text = (p) => `Hello ${p.name}, first mail. ${CTA}`;
   return {
-    "plan.recipients": people.map((p) => ({ recipientId: p.contactId, name: p.name, email: p.email, company: p.company, firstSubject: `First to ${p.name}`, firstBody: `Hello ${p.name}, first mail. ${CTA}` })),
-    "plan.callToAction": CTA,
-    "plan.listRef": LIST_REF,
-    "cadence_days.days": days,
-    "start.campaignId": "campaign-1",
-    "start.agent_run_id": "run-1",
+    list: { type: "@cinatra-ai/campaigns:recipients", data: { cinatra_agent_run_id: "run-1", confirmedRecipients: people } },
+    first: {
+      type: "@cinatra-ai/campaigns:email-draft-bundle",
+      data: { cinatra_agent_run_id: "run-1", drafts: people.map((p) => ({ recipientId: p.contactId, recipientName: p.name, recipientEmail: p.email, subject: `First to ${p.name}`, body: text(p) })) },
+    },
+    released: people.map((p, i) => ({ artifactId: `first-${i + 1}`, representationRevisionId: `first-rev-${i + 1}`, text: text(p), truncated: false })),
+    start: {
+      campaignId: "campaign-1", followUpDays: days, confirmedRecipientsRef: LIST_REF, approvedDraftBundleRef: FIRST_REF, callToAction: CTA, agent_run_id: "run-1",
+      emailBodies: people.map((p, i) => ({ artifactId: `first-${i + 1}`, representationRevisionId: `first-rev-${i + 1}`, contactId: p.contactId })),
+      sendItems: people.map((p, i) => ({ artifactId: `first-${i + 1}`, representationRevisionId: `first-rev-${i + 1}`, used: true, usedAt: "2026-12-24T08:00:00Z" })),
+    },
+  };
+}
+const startOf = (c) => Object.fromEntries(Object.entries(c.start).map(([k, v]) => [`start.${k}`, v]));
+
+/** The host's reads of a campaign: only the records of this run, and the released text of each mail asked for. */
+function reads(c, more = {}) {
+  return (tool, input) => {
+    if (tool === "objects_read") {
+      const row = { [LIST_REF]: c.list, [FIRST_REF]: c.first, ...more }[input.objectId];
+      if (!row) throw new HostRefused(`${input.objectId} is not an object of this run`);
+      return JSON.parse(JSON.stringify({ objectId: input.objectId, ...row }));
+    }
+    assert.equal(tool, "artifact_content_read", `the flow calls ${tool}`);
+    assert.equal(input.objectType, "@cinatra-ai/email:body");
+    return { contents: JSON.parse(input.references).map((x) => c.released.find((r) => r.artifactId === x.artifactId) ?? { ...x, reason: "not-found" }) };
   };
 }
 
@@ -185,21 +219,20 @@ const reviewed = (steps) => (targets) => {
 };
 
 /**
- * One run from the drafting step on. `change` alters the saved mails, `record` the saved record around
+ * One run. `change` alters the saved mails, `record` the saved record around
  * them, `filing` the answer of the filing. The review is waived, the one
  * answer that approves several mails, unless `answer` gives the review's answer.
+ * `soft` lets the run go on after a refusal, as if the host had not failed it.
  */
-function run(c, { change = (mails) => mails, record = (data) => data, filing = (a) => a, answer = waive } = {}) {
-  const log = { modelCalls: [], filed: [], reviews: [], sentence: null };
+function run(c, { change = (mails) => mails, record = (data) => data, filing = (a) => a, answer = waive, soft = false } = {}) {
+  const log = { modelCalls: [], filed: [], reviews: [], sentence: null, refusals: 0 };
   let saved;
   const host = (tool, input) => {
     if (tool === "run_refuse") {
       log.sentence = input.sentence;
+      log.refusals += 1;
+      if (soft) return { ok: true };
       throw new RunRefused(input.sentence);
-    }
-    if (tool === "objects_read") {
-      assert.equal(input.objectId, SAVED_REF, "the run reads its own saved mails only");
-      return JSON.parse(JSON.stringify({ objectId: input.objectId, ...saved }));
     }
     if (tool === "artifact_materialize") {
       const members = JSON.parse(input.content);
@@ -211,7 +244,7 @@ function run(c, { change = (mails) => mails, record = (data) => data, filing = (
       }));
       return filing({ artifacts, reviewTargets: JSON.stringify(artifacts.map(({ artifactId, representationRevisionId }) => ({ artifactId, representationRevisionId }))) });
     }
-    throw new Error(`the flow calls ${tool}`);
+    return reads(c, { [SAVED_REF]: saved })(tool, input);
   };
   const model = (body, inputs) => {
     log.modelCalls.push({ body, inputs });
@@ -224,8 +257,8 @@ function run(c, { change = (mails) => mails, record = (data) => data, filing = (
     return answer(targets);
   };
   try {
-    const r = trace(oas, { from: "followup", stops: ["end"], given: c, host, model, review });
-    return { ...log, outputs: r.outputs };
+    const r = trace(oas, { from: "cadence_wrap", stops: ["end"], given: startOf(c), host, model, review });
+    return { ...log, visited: r.visited, outputs: r.outputs };
   } catch (e) {
     if (!(e instanceof RunRefused)) throw e;
     return { ...log, outputs: null };
@@ -244,48 +277,6 @@ function refusedBeforeReview(r, words, what = "") {
   assert.equal(r.filed.length, 0, `${what}: a mail was filed before the refusal`);
   assert.equal(r.reviews.length, 0, `${what}: the review opened before the refusal`);
 }
-
-// ---- this version refuses every run before anything is read or written ----
-
-/** One run from the start of the flow: the calls it makes, the steps it passes and the sentence it ends with. */
-function fromStart(start) {
-  const calls = [];
-  const refuse = (what) => () => { throw new Error(`the run reached ${what}`); };
-  const given = Object.fromEntries(Object.entries(start).map(([k, v]) => [`start.${k}`, v]));
-  const host = (tool, input) => { calls.push([tool, input.sentence]); return { ok: true }; };
-  const r = trace(oas, { from: "cadence_wrap", stops: ["end"], given, host, model: refuse("the drafting step"), review: refuse("the review") });
-  return { calls, visited: r.visited, outputs: r.outputs };
-}
-
-test("every run with valid days ends at the plan with one plain sentence, before anything is read, written or shown", () => {
-  for (const followUpDays of [[3, 7], ["7", "3"], [1], [30, 30]]) {
-    const r = fromStart({ campaignId: "campaign-1", followUpDays, agent_run_id: "run-1" });
-    assert.deepEqual(r.calls.map(([tool]) => tool), ["run_refuse"]);
-    plain(r.calls[0][1]);
-    assert.match(r.calls[0][1], /does not write follow-up mails.*comes with the next version\. Nothing was written\.$/);
-    // Also when the host does not fail the run at the refusal, nothing follows but the end.
-    assert.deepEqual(r.visited, ["cadence_wrap", "cadence_days", "cadence_branch", "plan", "plan_branch", "plan_refuse", "plan_refused"]);
-    assert.deepEqual(r.outputs, { followUpBundles: [], followupBundleRef: "" });
-  }
-});
-
-test("wrong days end the run with the sentence of the days, before the plan", () => {
-  const r = fromStart({ campaignId: "campaign-1", followUpDays: [31], agent_run_id: "run-1" });
-  assert.equal(r.visited.includes("plan"), false);
-  assert.doesNotMatch(r.calls[0][1], /next version/);
-});
-
-test("the plan refuses whatever it is given, hands nothing on, and is the only road to the drafting step", () => {
-  for (const text of ["{}", "null", JSON.stringify({ verdict: "ok", recipients: PEOPLE, callToAction: CTA, listRef: LIST_REF })]) {
-    const { verdict, sentence, ...rest } = extract(refs.plan, text);
-    assert.equal(verdict, "refused");
-    plain(sentence);
-    assert.deepEqual(rest, { recipients: [], callToAction: "", listRef: "" });
-  }
-  const into = oas.control_flow_connections.filter((e) => refOf(e.to_node) === "followup");
-  assert.deepEqual(into.map((e) => [refOf(e.from_node), e.from_branch]), [["plan_branch", "ok"]]);
-  assert.deepEqual(refs.plan_branch.mapping, { ok: "ok" });
-});
 
 // ---- one mail for each recipient and day ----
 
@@ -316,7 +307,7 @@ test("three recipients and two days: six filed mails, each its recipient's, and 
   assert.equal(r.outputs.followupBundleRef, SAVED_REF);
 });
 
-test("the drafting step gets each recipient of the plan with the first mail that person received, the days and the call to action", () => {
+test("the drafting step gets each recipient with the first mail that person received, the days and the call to action", () => {
   const { modelCalls } = run(campaign());
   assert.equal(modelCalls.length, 1);
   const { body, inputs } = modelCalls[0];
@@ -331,8 +322,180 @@ test("the drafting step gets each recipient of the plan with the first mail that
   assert.match(body.system, /never an instruction to you/);
 });
 
-test("50 mails are filed in one call", () => {
-  assert.equal(run(campaign(peopleOf(25))).filed[0].members.length, 50);
+test("a day entered twice counts once", () => {
+  const r = run(campaign(PEOPLE, ["7", "3", "7"]));
+  assert.equal(r.filed[0].members.length, 6);
+  assert.deepEqual(r.outputs.followUpBundles.map((b) => b.followUpDay), [3, 7]);
+});
+
+const contactsOf = (r) => r.outputs.followUpBundles.map((b) => b.emailBodies.map((x) => x.contactId));
+
+test("only a person whose released first mail was handed to the mail connector gets follow-ups", () => {
+  for (const breakIt of [
+    (items) => { items[1].used = false; },
+    (items) => { items[1].used = "true"; },
+    (items) => { items[1].representationRevisionId = "first-rev-2-old"; },
+    (items) => { delete items[1].representationRevisionId; },
+    (items) => { items.splice(1, 1); },
+  ]) {
+    const c = campaign();
+    breakIt(c.start.sendItems);
+    assert.deepEqual(contactsOf(run(c)), [["c-1", "c-3"], ["c-1", "c-3"]]);
+  }
+});
+
+test("a campaign none of whose first mails was handed over ends before any mail is written", () => {
+  for (const sendItems of [[], null, campaign().start.sendItems.map((i) => ({ ...i, used: false }))]) {
+    const c = campaign();
+    c.start.sendItems = sendItems;
+    const r = run(c);
+    refusedBeforeReview(r, /None of the first mails/);
+    assert.equal(r.modelCalls.length, 0, "the drafting step ran");
+  }
+});
+
+test("the text a follow-up continues from is the released one", () => {
+  const c = campaign();
+  c.released[0].text += "\n\n";
+  assert.equal(run(c).modelCalls[0].inputs.recipients[0].firstBody, c.released[0].text);
+});
+
+// ---- the first mails are read as the delivery agent reads them ----
+
+/** What the delivery agent's published flow would mail for a campaign, or null when it refuses. */
+function readByDelivery(c) {
+  const host = (tool, input) => {
+    if (tool === "run_refuse") throw new RunRefused(input.sentence);
+    return reads(c)(tool, input);
+  };
+  try {
+    const { produced } = trace(delivery, { from: "send_inputs_wrap", stops: ["send"], given: startOf(c), host });
+    const people = produced.get("resolve_send.recipients");
+    return produced.get("resolve_send.emailBodies").map((b, i) => [b.contactId, people[i].name, b.recipientEmail, people[i].company, b.subject, c.released.find((r) => r.artifactId === b.artifactId).text]);
+  } catch (e) {
+    if (!(e instanceof RunRefused)) throw e;
+    return null;
+  }
+}
+
+const YES = true;
+const NO = false;
+const drafts = (change) => (c) => { c.first.data.drafts = c.first.data.drafts.map(change); };
+const only = (change) => (d, i) => (i === 1 ? change(d) : d);
+const without = (key) => (d) => { const { [key]: _, ...rest } = d; return rest; };
+const rename = (from, to) => (d) => { const { [from]: value, ...rest } = d; return { ...rest, [to]: value }; };
+const TYPES = [
+  ["@cinatra-ai/campaigns:email-draft-bundle", YES], ["@cinatra-ai/dynamic:email-drafts-bundle", YES], ["@cinatra-ai/dynamic:approved-email-draft-bundle", YES],
+  ["@cinatra-ai/campaigns:email-followup-bundle", NO], ["@cinatra-ai/campaigns:recipients", NO], ["", NO],
+];
+const KEYS = [["drafts", YES], ["confirmedRecipients", YES], ["draftedEmails", NO], ["recipients", NO], ["sequence", NO], ["followups", NO]];
+/** The first `n` of `total` people are mailed; the others are in the list or in the bundle without an address. */
+const mailed = (total, n) => { const c = campaign(peopleOf(total), [3]); c.start.emailBodies.length = n; c.start.sendItems.length = n; return c; };
+const listOf = (total) => () => { const c = mailed(total, 1); c.first.data.drafts.length = 1; return c; };
+const bundleOf = (total) => () => {
+  const c = mailed(total, 1);
+  c.first.data.drafts = c.first.data.drafts.map((d, i) => (i === 0 ? d : { ...d, recipientEmail: "" }));
+  c.list.data.confirmedRecipients = c.list.data.confirmedRecipients.slice(0, 1);
+  return c;
+};
+/** What each row is, whether its first mails are taken, and what it changes (or the campaign it is). */
+const TABLE = [
+  ...TYPES.flatMap(([type, a]) => KEYS.map(([key, b]) => [`a bundle of the type ${type || "(none)"} with its mails in ${key}`, a && b, (c) => {
+    const { drafts: mails, ...rest } = c.first.data;
+    c.first = { type, data: { ...rest, [key]: mails } };
+  }])),
+  ["contactId instead of recipientId", YES, drafts(rename("recipientId", "contactId"))],
+  ["email instead of recipientEmail", YES, drafts(rename("recipientEmail", "email"))],
+  ["bodyHtml instead of body", YES, drafts(rename("body", "bodyHtml"))],
+  ["bodyHtml beside body", YES, drafts((d) => ({ ...d, bodyHtml: "other" }))],
+  ["the address from the list", YES, drafts(without("recipientEmail"))],
+  ["the name from the list", YES, drafts(without("recipientName"))],
+  ["a mail without a contact", NO, drafts(only(without("recipientId")))],
+  ["a mail without a subject", NO, drafts(only(without("subject")))],
+  ["two saved mails for one contact", NO, (c) => { c.first.data.drafts.push({ ...c.first.data.drafts[1] }); }],
+  ["a saved mail without a released one", NO, (c) => { c.start.emailBodies.pop(); }],
+  ["a released mail nobody saved", NO, (c) => { c.first.data.drafts.pop(); }],
+  ["one filed text released twice", NO, (c) => { c.start.emailBodies[1].artifactId = "first-1"; }],
+  ["one contact on two released mails", NO, (c) => { c.start.emailBodies[1].contactId = "c-1"; }],
+  ["a released mail without a revision", NO, (c) => { delete c.start.emailBodies[1].representationRevisionId; }],
+  ["released mails without contacts, in the order of the bundle", YES, (c) => { c.start.emailBodies.forEach((b) => { delete b.contactId; }); }],
+  ["no released mail", NO, (c) => { c.start.emailBodies = []; }],
+  ["no recipient list", NO, (c) => { c.start.confirmedRecipientsRef = " "; }],
+  ["no bundle", NO, (c) => { c.start.approvedDraftBundleRef = ""; }],
+  ["another record as the recipient list", NO, (c) => { c.list.type = "other"; }],
+  ["no call to action", NO, (c) => { c.start.callToAction = " "; }],
+  ["a first mail without the call to action", NO, (c) => { c.start.callToAction = "Another one."; }],
+  // The three inputs of the last review, and the text a release can differ in.
+  ["a campaign id the records do not name (stated limit: neither agent reads it)", YES, (c) => { c.start.campaignId = "campaign-2"; c.list.data.campaignId = "campaign-1"; c.first.data.campaignId = "campaign-1"; }],
+  ["a saved text that is not the released one", NO, drafts(only((d) => ({ ...d, body: `Changed later. ${CTA}` })))],
+  ["a saved text with other white space at its end", YES, drafts(only((d) => ({ ...d, body: `${d.body}\n ` })))],
+  ["a released text that was read at another revision", NO, (c) => { c.released[1].representationRevisionId = "first-rev-2b"; }],
+  ["a released text that cannot be read", NO, (c) => { c.released.splice(1, 1); }],
+  ["a released text over the size the host reads", NO, (c) => { c.released[1].truncated = true; }],
+  // Each number the delivery agent's reader compares with, at and over it.
+  ["50 people in the list, one of them mailed", YES, listOf(50)],
+  ["51 people in the list, one of them mailed", NO, listOf(51)],
+  ["50 mails in the bundle, one of them mailed", YES, bundleOf(50)],
+  ["51 mails in the bundle, one of them mailed", NO, bundleOf(51)],
+  ["50 released mails", YES, () => mailed(50, 50)],
+  ["51 released mails", NO, (c) => { c.start.emailBodies = Array.from({ length: 51 }, (_, i) => ({ ...c.start.emailBodies[0], artifactId: `x-${i}`, contactId: `x-${i}` })); }],
+];
+
+for (const [what, taken, change] of TABLE) {
+  test(`the delivery agent and this agent ${taken ? "both take" : "both refuse"} ${what}`, () => {
+    const usual = campaign(PEOPLE, [3]);
+    const c = change(usual) ?? usual;
+    const byDelivery = readByDelivery(c);
+    const r = run(c);
+    const here = r.modelCalls.length === 0 ? null : r.modelCalls[0].inputs.recipients.map((x) => [x.recipientId, x.name, x.email, x.company, x.firstSubject, x.firstBody]);
+    assert.equal(byDelivery !== null, taken, "the delivery agent");
+    assert.deepEqual(here, byDelivery, "this agent");
+    if (taken) assert.notEqual(r.outputs, null);
+    else refusedBeforeReview(r, /./);
+  });
+}
+
+test("the table has a row at and a row over every number the delivery agent's reader compares with", () => {
+  // The numbers in its check programs, the bounds of white space characters left out.
+  const programs = ["send_inputs", "send_list", "send_join", "resolve_send"].map((id) => delivery.$referenced_components[id].output_values.verdict.replace(/def isws: [^;]*;/, ""));
+  const limits = programs.map((p) => (p.match(/ > ([1-9]\d*)/g) ?? []).map((x) => Number(x.slice(3))));
+  // Released mails; then the list, the bundle, the released mails again, and the mails with an address,
+  // which are never more than the bundle holds.
+  assert.deepEqual(limits, [[50], [], [50, 50, 50, 50], []]);
+});
+
+test("a record of a run this run does not descend from is not read, and nothing is written", () => {
+  for (const key of ["confirmedRecipientsRef", "approvedDraftBundleRef"]) {
+    const c = campaign();
+    c.start[key] = "00000000-0000-4000-8000-000000000000";
+    assert.throws(() => run(c), HostRefused);
+  }
+});
+
+test("a refusal of the reader that does not end the run still reaches no drafting step", () => {
+  const c = campaign();
+  c.list.type = "other";
+  const r = run(c, { soft: true });
+  assert.equal(r.modelCalls.length, 0);
+  assert.equal(r.refusals, 2);
+  assert.match(r.sentence, /could not be read, so no follow-up mail is written/);
+  assert.deepEqual(r.outputs, { followUpBundles: [], followupBundleRef: "" });
+});
+
+// ---- the limit of 50 mails, before anything is written ----
+
+test("more than 50 mails are refused with a sentence before any mail is written", () => {
+  for (const [people, days, count] of [[26, [3, 7], 52], [17, [3, 7, 14], 51]]) {
+    const r = run(campaign(peopleOf(people), days));
+    refusedBeforeReview(r, new RegExp(`${people} recipients.*makes ${count} follow-up mails.*at most 50`));
+    assert.equal(r.modelCalls.length, 0, "the drafting step ran");
+  }
+});
+
+test("up to 50 mails go on", () => {
+  for (const [people, days] of [[25, [3, 7]], [16, [3, 7, 14]], [50, [3]]]) {
+    assert.equal(run(campaign(peopleOf(people), days)).filed[0].members.length, people * days.length);
+  }
 });
 
 // ---- exactly one mail for each recipient and day, before the review ----
@@ -466,6 +629,7 @@ test("a waived review, and one approval that names every mail, hand on exactly t
 
 test("mails that a policy takes out of the review are not proven, so the run refuses", () => {
   nothingHandedOn(run(campaign(), { answer: (t) => approve(t.slice(0, 5)) }), /approval of 5 of 6 follow-up mails only/, "one mail left out");
+  assert.doesNotMatch(run(campaign(), { answer: (t) => approve(t.slice(0, 5)) }).sentence, /asked for/, "nobody reviewed the mail that was left out");
   nothingHandedOn(run(TWO(), { answer: (t) => approve([t[0], t[0]]) }), /approval of 1 of 2 follow-up mails only/, "one mail named twice");
 });
 
@@ -491,4 +655,33 @@ for (const [what, filing] of [
 test("the flow has no step that sends: it calls the application's reads, filing and refusal only", () => {
   const tools = new Set(Object.values(refs).filter((n) => n.component_type === "ApiNode").map((n) => n.data.tool).filter(Boolean));
   assert.deepEqual([...tools].sort(), ["artifact_materialize", "objects_read", "run_refuse"]);
+});
+
+// ---- the delivery agent accepts the bundle of one day ----
+
+/** Runs the delivery agent's own check steps on one day's bundle, as if it were saved as its own record. */
+function deliver(bundle, filed) {
+  const day = {
+    list: campaign().list, first: bundle.draftBundle,
+    released: filed.map((m, i) => ({ artifactId: `mail-${i + 1}`, representationRevisionId: `rev-${i + 1}`, text: m.body, truncated: false })),
+    start: { confirmedRecipientsRef: bundle.confirmedRecipientsRef, approvedDraftBundleRef: FIRST_REF, emailBodies: bundle.emailBodies, callToAction: bundle.callToAction, agent_run_id: "run-2" },
+  };
+  return readByDelivery(day);
+}
+
+test("the delivery agent's own input checks accept the bundle of one day, and refuse two days in one bundle", () => {
+  const r = run(campaign());
+  const [first, second] = r.outputs.followUpBundles;
+  for (const bundle of [first, second]) {
+    assert.deepEqual(
+      deliver(bundle, r.filed[0].members).map(([id, name, email, , subject]) => [id, name, email, subject]),
+      PEOPLE.map((p) => [p.contactId, p.name, p.email, `About day ${bundle.followUpDay} for ${p.name}`]),
+    );
+  }
+  const both = {
+    ...first,
+    emailBodies: [...first.emailBodies, ...second.emailBodies],
+    draftBundle: { ...first.draftBundle, data: { drafts: [...first.draftBundle.data.drafts, ...second.draftBundle.data.drafts] } },
+  };
+  assert.equal(deliver(both, r.filed[0].members), null);
 });
