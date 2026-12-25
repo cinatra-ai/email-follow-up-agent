@@ -311,9 +311,9 @@ test("every step that reads the days gets whole numbers, and only from the check
     .filter(([id, node]) => id !== "start" && (node.inputs ?? []).some((i) => i.title === "followUpDays"))
     .map(([id]) => id)
     .sort();
-  assert.deepEqual(readers, ["cadence_wrap", "followup", "mails_wrap", "plan_wrap"]);
+  assert.deepEqual(readers, ["cadence_wrap", "followup", "hand_on_wrap", "mails_wrap", "plan_wrap"]);
   assert.deepEqual(sourcesInto("cadence_wrap", "followUpDays"), ["start.followUpDays"]);
-  for (const id of ["plan_wrap", "followup", "mails_wrap"]) {
+  for (const id of ["plan_wrap", "followup", "hand_on_wrap", "mails_wrap"]) {
     assert.deepEqual(sourcesInto(id, "followUpDays"), ["cadence_days.days"]);
   }
   assert.deepEqual(

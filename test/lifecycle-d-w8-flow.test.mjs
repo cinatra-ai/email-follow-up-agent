@@ -7,8 +7,9 @@
 // (cinatra-ai/cinatra#6837): the run waits for it, and the manifest says so.
 //
 // (19) A run that ends closes with a plain sentence - how many follow-ups were
-// written and reviewed - never with the raw values the run hands on. A run that
-// wrote none ends with the refusal of a check, which names the reason.
+// written and how many are handed on - never with the raw values the run hands
+// on. A run that wrote none ends with the refusal of a check, which names the
+// reason.
 //
 // The last two arms re-state the runtime loader's two mount rules over this
 // flow, as cinatra-ai/email-outreach-agent holds them in its own suite: (A)
@@ -79,15 +80,17 @@ test("(19) the run ends in plain language, never in the envelope", () => {
   assert.ok(!hasEdge("hand_on_branch", "end"), "the run jumps straight to its end");
   assert.equal(
     summary.message,
-    "{% if mailCount == 1 %}1 follow-up mail was written and reviewed." +
-      "{% else %}{{ mailCount }} follow-up mails were written and reviewed.{% endif %} This agent has not sent any of them.",
+    "{% if mailCount == 0 %}No follow-up mail was approved, so nothing is handed on." +
+      "{% elif writtenCount == 1 %}The follow-up mail is handed on." +
+      "{% else %}{{ mailCount }} of {{ writtenCount }} follow-up mails {% if mailCount == 1 %}is{% else %}are{% endif %} handed on.{% endif %} This agent sends nothing.",
   );
-  assert.deepEqual(summary.inputs, [{ title: "mailCount", type: "integer", default: 0 }]);
-  assert.equal(countDataEdges("hand_on.mailCount", "followup_summary.mailCount"), 1);
+  assert.deepEqual(summary.inputs, ["mailCount", "writtenCount"].map((title) => ({ title, type: "integer", default: 0 })));
+  for (const title of ["mailCount", "writtenCount"]) assert.equal(countDataEdges(`decisions.${title}`, `followup_summary.${title}`), 1);
+  assert.ok(hasEdge("decisions_branch", "followup_summary"), "a run with no approved mail does not pass the closing statement");
   assert.deepEqual(
     refs.end.outputs.map((o) => o.title),
-    ["followUpBundles", "followupBundleRef"],
-    "the end node no longer carries the values the run hands on",
+    ["followUpBundles"],
+    "the end node carries something else than the approved mails",
   );
 });
 

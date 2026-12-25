@@ -188,13 +188,7 @@
           }
         }
       },
-      "description": "One bundle for each follow-up day, with the reviewed mails of that day in the form the delivery agent reads."
-    },
-    {
-      "title": "followupBundleRef",
-      "type": "string",
-      "default": "",
-      "description": "The saved record of all follow-up mails of this run."
+      "description": "One bundle for each follow-up day that has a mail to hand on, with the approved mails of that day in the form the delivery agent reads."
     }
   ],
   "start_node": {
@@ -293,6 +287,24 @@
     },
     {
       "$component_ref": "review_mails"
+    },
+    {
+      "$component_ref": "decisions_wrap"
+    },
+    {
+      "$component_ref": "decisions"
+    },
+    {
+      "$component_ref": "decisions_branch"
+    },
+    {
+      "$component_ref": "decisions_refuse"
+    },
+    {
+      "$component_ref": "decisions_refused"
+    },
+    {
+      "$component_ref": "read_approved"
     },
     {
       "$component_ref": "hand_on_wrap"
@@ -679,9 +691,92 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "review_mails_to_hand_on_wrap",
+      "name": "review_mails_to_decisions_wrap",
       "from_node": {
         "$component_ref": "review_mails"
+      },
+      "to_node": {
+        "$component_ref": "decisions_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "decisions_wrap_to_decisions",
+      "from_node": {
+        "$component_ref": "decisions_wrap"
+      },
+      "to_node": {
+        "$component_ref": "decisions"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "decisions_to_decisions_branch",
+      "from_node": {
+        "$component_ref": "decisions"
+      },
+      "to_node": {
+        "$component_ref": "decisions_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "decisions_branch_ok_to_read_approved",
+      "from_node": {
+        "$component_ref": "decisions_branch"
+      },
+      "from_branch": "ok",
+      "to_node": {
+        "$component_ref": "read_approved"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "decisions_branch_none_to_followup_summary",
+      "from_node": {
+        "$component_ref": "decisions_branch"
+      },
+      "from_branch": "none",
+      "to_node": {
+        "$component_ref": "followup_summary"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "decisions_branch_default_to_decisions_refuse",
+      "from_node": {
+        "$component_ref": "decisions_branch"
+      },
+      "from_branch": "default",
+      "to_node": {
+        "$component_ref": "decisions_refuse"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "decisions_refuse_to_decisions_refused",
+      "from_node": {
+        "$component_ref": "decisions_refuse"
+      },
+      "to_node": {
+        "$component_ref": "decisions_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "decisions_refused_to_end",
+      "from_node": {
+        "$component_ref": "decisions_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "read_approved_to_hand_on_wrap",
+      "from_node": {
+        "$component_ref": "read_approved"
       },
       "to_node": {
         "$component_ref": "hand_on_wrap"
@@ -1327,6 +1422,198 @@
     },
     {
       "component_type": "DataFlowEdge",
+      "name": "review_mails_to_decisions_wrap_reviewDecision",
+      "source_node": {
+        "$component_ref": "review_mails"
+      },
+      "source_output": "reviewDecision",
+      "destination_node": {
+        "$component_ref": "decisions_wrap"
+      },
+      "destination_input": "reviewDecision"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "file_mails_to_decisions_wrap_artifacts",
+      "source_node": {
+        "$component_ref": "file_mails"
+      },
+      "source_output": "artifacts",
+      "destination_node": {
+        "$component_ref": "decisions_wrap"
+      },
+      "destination_input": "artifacts"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "mails_to_decisions_wrap_followUpMails",
+      "source_node": {
+        "$component_ref": "mails"
+      },
+      "source_output": "followUpMails",
+      "destination_node": {
+        "$component_ref": "decisions_wrap"
+      },
+      "destination_input": "followUpMails"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "decisions_wrap_to_decisions_text",
+      "source_node": {
+        "$component_ref": "decisions_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "decisions"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "decisions_to_decisions_branch_verdict",
+      "source_node": {
+        "$component_ref": "decisions"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "decisions_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "decisions_to_decisions_refuse_sentence",
+      "source_node": {
+        "$component_ref": "decisions"
+      },
+      "source_output": "sentence",
+      "destination_node": {
+        "$component_ref": "decisions_refuse"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "decisions_to_decisions_refused_sentence",
+      "source_node": {
+        "$component_ref": "decisions"
+      },
+      "source_output": "sentence",
+      "destination_node": {
+        "$component_ref": "decisions_refused"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_decisions_refuse_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "agent_run_id",
+      "destination_node": {
+        "$component_ref": "decisions_refuse"
+      },
+      "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "decisions_to_read_approved_references",
+      "source_node": {
+        "$component_ref": "decisions"
+      },
+      "source_output": "references",
+      "destination_node": {
+        "$component_ref": "read_approved"
+      },
+      "destination_input": "references"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_to_read_approved_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "agent_run_id",
+      "destination_node": {
+        "$component_ref": "read_approved"
+      },
+      "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "decisions_to_hand_on_wrap_approvedMails",
+      "source_node": {
+        "$component_ref": "decisions"
+      },
+      "source_output": "approvedMails",
+      "destination_node": {
+        "$component_ref": "hand_on_wrap"
+      },
+      "destination_input": "approvedMails"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "read_approved_to_hand_on_wrap_contents",
+      "source_node": {
+        "$component_ref": "read_approved"
+      },
+      "source_output": "contents",
+      "destination_node": {
+        "$component_ref": "hand_on_wrap"
+      },
+      "destination_input": "contents"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "decisions_to_followup_summary_mailCount",
+      "source_node": {
+        "$component_ref": "decisions"
+      },
+      "source_output": "mailCount",
+      "destination_node": {
+        "$component_ref": "followup_summary"
+      },
+      "destination_input": "mailCount"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "decisions_to_followup_summary_writtenCount",
+      "source_node": {
+        "$component_ref": "decisions"
+      },
+      "source_output": "writtenCount",
+      "destination_node": {
+        "$component_ref": "followup_summary"
+      },
+      "destination_input": "writtenCount"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "plan_to_hand_on_wrap_recipients",
+      "source_node": {
+        "$component_ref": "plan"
+      },
+      "source_output": "recipients",
+      "destination_node": {
+        "$component_ref": "hand_on_wrap"
+      },
+      "destination_input": "recipients"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "cadence_days_to_hand_on_wrap_followUpDays",
+      "source_node": {
+        "$component_ref": "cadence_days"
+      },
+      "source_output": "days",
+      "destination_node": {
+        "$component_ref": "hand_on_wrap"
+      },
+      "destination_input": "followUpDays"
+    },
+    {
+      "component_type": "DataFlowEdge",
       "name": "hand_on_wrap_to_hand_on_text",
       "source_node": {
         "$component_ref": "hand_on_wrap"
@@ -1387,42 +1674,6 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "review_mails_to_hand_on_wrap_reviewDecision",
-      "source_node": {
-        "$component_ref": "review_mails"
-      },
-      "source_output": "reviewDecision",
-      "destination_node": {
-        "$component_ref": "hand_on_wrap"
-      },
-      "destination_input": "reviewDecision"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "file_mails_to_hand_on_wrap_artifacts",
-      "source_node": {
-        "$component_ref": "file_mails"
-      },
-      "source_output": "artifacts",
-      "destination_node": {
-        "$component_ref": "hand_on_wrap"
-      },
-      "destination_input": "artifacts"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "mails_to_hand_on_wrap_followUpMails",
-      "source_node": {
-        "$component_ref": "mails"
-      },
-      "source_output": "followUpMails",
-      "destination_node": {
-        "$component_ref": "hand_on_wrap"
-      },
-      "destination_input": "followUpMails"
-    },
-    {
-      "component_type": "DataFlowEdge",
       "name": "read_first_mails_to_hand_on_wrap_listRef",
       "source_node": {
         "$component_ref": "read_first_mails"
@@ -1447,18 +1698,6 @@
     },
     {
       "component_type": "DataFlowEdge",
-      "name": "hand_on_to_followup_summary_mailCount",
-      "source_node": {
-        "$component_ref": "hand_on"
-      },
-      "source_output": "mailCount",
-      "destination_node": {
-        "$component_ref": "followup_summary"
-      },
-      "destination_input": "mailCount"
-    },
-    {
-      "component_type": "DataFlowEdge",
       "name": "hand_on_to_end_followUpBundles",
       "source_node": {
         "$component_ref": "hand_on"
@@ -1468,18 +1707,6 @@
         "$component_ref": "end"
       },
       "destination_input": "followUpBundles"
-    },
-    {
-      "component_type": "DataFlowEdge",
-      "name": "mails_saved_to_end_followupBundleRef",
-      "source_node": {
-        "$component_ref": "mails_saved"
-      },
-      "source_output": "bundleRef",
-      "destination_node": {
-        "$component_ref": "end"
-      },
-      "destination_input": "followupBundleRef"
     },
     {
       "component_type": "DataFlowEdge",
@@ -2885,15 +3112,15 @@
         }
       ]
     },
-    "hand_on_wrap": {
+    "decisions_wrap": {
       "component_type": "PluginTemplateNode",
-      "id": "hand_on_wrap",
-      "name": "Hand the review's answer and the filed mails to the last step",
+      "id": "decisions_wrap",
+      "name": "Hand the review's answer and the filed mails to the reading of the decisions",
       "metadata": {
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "Hands the answer of the review as text, the filed revisions, the mails and what the delivery agent also needs to hand_on as ONE JSON object, every backtick written as \\u0060. It reads nothing and calls nothing."
+          "description": "Hands the answer of the review as text, the filed revisions and the mails to decisions as ONE JSON object, every backtick written as \\u0060. It reads nothing and calls nothing."
         }
       },
       "inputs": [
@@ -2909,16 +3136,6 @@
         {
           "title": "followUpMails",
           "default": null
-        },
-        {
-          "title": "listRef",
-          "type": "string",
-          "default": ""
-        },
-        {
-          "title": "callToAction",
-          "type": "string",
-          "default": ""
         }
       ],
       "outputs": [
@@ -2932,19 +3149,19 @@
       ],
       "input_mapping": {},
       "output_mapping": {},
-      "template": "{\"answer\": {{ reviewDecision | tojson | replace('`', '\\\\u0060') }}, \"artifacts\": {{ artifacts | tojson | replace('`', '\\\\u0060') }}, \"mails\": {{ followUpMails | tojson | replace('`', '\\\\u0060') }}, \"recipientsRef\": {{ listRef | tojson | replace('`', '\\\\u0060') }}, \"callToAction\": {{ callToAction | tojson | replace('`', '\\\\u0060') }}}",
+      "template": "{\"answer\": {{ reviewDecision | tojson | replace('`', '\\\\u0060') }}, \"artifacts\": {{ artifacts | tojson | replace('`', '\\\\u0060') }}, \"mails\": {{ followUpMails | tojson | replace('`', '\\\\u0060') }}}",
       "component_plugin_name": "NodesPlugin",
       "component_plugin_version": "26.1.0"
     },
-    "hand_on": {
+    "decisions": {
       "component_type": "PluginExtractNode",
-      "id": "hand_on",
-      "name": "Hand on the reviewed mails, one bundle for each day",
+      "id": "decisions",
+      "name": "Read the decision on each follow-up mail",
       "metadata": {
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "Reads the answer of the review and builds one bundle for each follow-up day. It refuses an answer that is not an approval, an answer that names a revision this run did not file (a mail that was written again), and a filed revision that does not belong to its mail. Each bundle carries the day, the recipient list, the call to action, the mails of that day as a draft bundle in the form the delivery agent reads (type and data.drafts, one draft for each contact), and the filed revision of each mail with its contact. It hands on only when the answer names the filed revision of every mail and carries no typed words. After a person's review the application names one mail only, also when a change was asked for on another mail, the last one included, so a run with more than one mail is refused. A waived review names every mail, and all are handed on. A mail that a policy takes out of the review is not named, so the run is refused. It reads and writes nothing."
+          "description": "Reads the decision on each filed mail from the part review.artifacts of the review's answer. An approved mail goes on at the approved revision, which is a later one than the filed one when the mail was made again. A mail whose review was waived goes on too. A mail that is not approved does not go on. The text this run wrote does not go on with a mail: hand_on takes the text of the approved revision. A note beside an approval changes nothing. The verdict none says that no mail goes on. It refuses an answer that is no approval, and one that does not name each filed mail exactly once with a decision and a revision. It reads and writes nothing."
         }
       },
       "inputs": [
@@ -2963,6 +3180,303 @@
           "title": "sentence",
           "type": "string",
           "default": "The review of the follow-up mails could not be read, so nothing is handed on."
+        },
+        {
+          "title": "approvedMails",
+          "type": "array",
+          "default": [],
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "recipientId": {
+                  "type": "string"
+                },
+                "contactId": {
+                  "type": "string"
+                },
+                "recipientName": {
+                  "type": "string"
+                },
+                "recipientEmail": {
+                  "type": "string"
+                },
+                "recipientCompany": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "followUpDay": {
+                  "type": "integer"
+                },
+                "artifactId": {
+                  "type": "string"
+                },
+                "representationRevisionId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "references",
+          "type": "array",
+          "default": [],
+          "json_schema": {
+            "items": {
+              "type": "object",
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "representationRevisionId": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "mailCount",
+          "type": "integer",
+          "default": 0
+        },
+        {
+          "title": "writtenCount",
+          "type": "integer",
+          "default": 0
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.artifacts | type) != \"array\" or (all($a.review.artifacts[]; type == \"object\" and (.artifactId | trimmed) != null and (.representationRevisionId | trimmed) != null and (.decision == \"approved\" or .decision == \"not_approved\" or .decision == \"waived\")) | not) or ([$a.review.artifacts[].artifactId] | sort) != ([$A[].artifactId] | sort) then {sentence: \"The review did not answer with one decision on each follow-up mail of this run, so nothing is handed on.\"} else [range(0; $M | length) as $i | $A[$i] as $f | first($a.review.artifacts[] | select(.artifactId == $f.artifactId)) as $r | select($r.decision != \"not_approved\") | ($M[$i] | del(.body)) + {artifactId: $f.artifactId, representationRevisionId: $r.representationRevisionId}] as $P | {verdict: (if ($P | length) == 0 then \"none\" else \"ok\" end), approvedMails: $P, references: ($P | map({artifactId, representationRevisionId})), mailCount: ($P | length), writtenCount: ($M | length)} end; result | if .verdict == null then \"refused\" else .verdict end",
+        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.artifacts | type) != \"array\" or (all($a.review.artifacts[]; type == \"object\" and (.artifactId | trimmed) != null and (.representationRevisionId | trimmed) != null and (.decision == \"approved\" or .decision == \"not_approved\" or .decision == \"waived\")) | not) or ([$a.review.artifacts[].artifactId] | sort) != ([$A[].artifactId] | sort) then {sentence: \"The review did not answer with one decision on each follow-up mail of this run, so nothing is handed on.\"} else [range(0; $M | length) as $i | $A[$i] as $f | first($a.review.artifacts[] | select(.artifactId == $f.artifactId)) as $r | select($r.decision != \"not_approved\") | ($M[$i] | del(.body)) + {artifactId: $f.artifactId, representationRevisionId: $r.representationRevisionId}] as $P | {verdict: (if ($P | length) == 0 then \"none\" else \"ok\" end), approvedMails: $P, references: ($P | map({artifactId, representationRevisionId})), mailCount: ($P | length), writtenCount: ($M | length)} end; result | .sentence // \"\"",
+        "approvedMails": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.artifacts | type) != \"array\" or (all($a.review.artifacts[]; type == \"object\" and (.artifactId | trimmed) != null and (.representationRevisionId | trimmed) != null and (.decision == \"approved\" or .decision == \"not_approved\" or .decision == \"waived\")) | not) or ([$a.review.artifacts[].artifactId] | sort) != ([$A[].artifactId] | sort) then {sentence: \"The review did not answer with one decision on each follow-up mail of this run, so nothing is handed on.\"} else [range(0; $M | length) as $i | $A[$i] as $f | first($a.review.artifacts[] | select(.artifactId == $f.artifactId)) as $r | select($r.decision != \"not_approved\") | ($M[$i] | del(.body)) + {artifactId: $f.artifactId, representationRevisionId: $r.representationRevisionId}] as $P | {verdict: (if ($P | length) == 0 then \"none\" else \"ok\" end), approvedMails: $P, references: ($P | map({artifactId, representationRevisionId})), mailCount: ($P | length), writtenCount: ($M | length)} end; result | .approvedMails // []",
+        "references": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.artifacts | type) != \"array\" or (all($a.review.artifacts[]; type == \"object\" and (.artifactId | trimmed) != null and (.representationRevisionId | trimmed) != null and (.decision == \"approved\" or .decision == \"not_approved\" or .decision == \"waived\")) | not) or ([$a.review.artifacts[].artifactId] | sort) != ([$A[].artifactId] | sort) then {sentence: \"The review did not answer with one decision on each follow-up mail of this run, so nothing is handed on.\"} else [range(0; $M | length) as $i | $A[$i] as $f | first($a.review.artifacts[] | select(.artifactId == $f.artifactId)) as $r | select($r.decision != \"not_approved\") | ($M[$i] | del(.body)) + {artifactId: $f.artifactId, representationRevisionId: $r.representationRevisionId}] as $P | {verdict: (if ($P | length) == 0 then \"none\" else \"ok\" end), approvedMails: $P, references: ($P | map({artifactId, representationRevisionId})), mailCount: ($P | length), writtenCount: ($M | length)} end; result | .references // []",
+        "mailCount": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.artifacts | type) != \"array\" or (all($a.review.artifacts[]; type == \"object\" and (.artifactId | trimmed) != null and (.representationRevisionId | trimmed) != null and (.decision == \"approved\" or .decision == \"not_approved\" or .decision == \"waived\")) | not) or ([$a.review.artifacts[].artifactId] | sort) != ([$A[].artifactId] | sort) then {sentence: \"The review did not answer with one decision on each follow-up mail of this run, so nothing is handed on.\"} else [range(0; $M | length) as $i | $A[$i] as $f | first($a.review.artifacts[] | select(.artifactId == $f.artifactId)) as $r | select($r.decision != \"not_approved\") | ($M[$i] | del(.body)) + {artifactId: $f.artifactId, representationRevisionId: $r.representationRevisionId}] as $P | {verdict: (if ($P | length) == 0 then \"none\" else \"ok\" end), approvedMails: $P, references: ($P | map({artifactId, representationRevisionId})), mailCount: ($P | length), writtenCount: ($M | length)} end; result | .mailCount // 0",
+        "writtenCount": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.artifacts | type) != \"array\" or (all($a.review.artifacts[]; type == \"object\" and (.artifactId | trimmed) != null and (.representationRevisionId | trimmed) != null and (.decision == \"approved\" or .decision == \"not_approved\" or .decision == \"waived\")) | not) or ([$a.review.artifacts[].artifactId] | sort) != ([$A[].artifactId] | sort) then {sentence: \"The review did not answer with one decision on each follow-up mail of this run, so nothing is handed on.\"} else [range(0; $M | length) as $i | $A[$i] as $f | first($a.review.artifacts[] | select(.artifactId == $f.artifactId)) as $r | select($r.decision != \"not_approved\") | ($M[$i] | del(.body)) + {artifactId: $f.artifactId, representationRevisionId: $r.representationRevisionId}] as $P | {verdict: (if ($P | length) == 0 then \"none\" else \"ok\" end), approvedMails: $P, references: ($P | map({artifactId, representationRevisionId})), mailCount: ($P | length), writtenCount: ($M | length)} end; result | .writtenCount // 0"
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "decisions_branch": {
+      "component_type": "BranchingNode",
+      "id": "decisions_branch",
+      "name": "Go on only with the mails that are handed on",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "ok goes on to read_approved; none goes to followup_summary, which says that no mail was approved; every other verdict goes to decisions_refuse, which fails the run with the sentence of decisions."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "none",
+        "ok"
+      ],
+      "mapping": {
+        "ok": "ok",
+        "none": "none"
+      }
+    },
+    "decisions_refuse": {
+      "component_type": "ApiNode",
+      "id": "decisions_refuse",
+      "name": "Fail the run with the sentence of decisions",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "{{ sentence }}"
+        },
+        "agent_run_id": "{{ agent_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The review of the follow-up mails could not be read, so nothing is handed on."
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Calls the application's run_refuse with the sentence of decisions, so this step fails and the run ends as failed with that sentence. It reads and writes nothing."
+        }
+      }
+    },
+    "decisions_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "decisions_refused",
+      "name": "The decisions could not be used",
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The review of the follow-up mails could not be read, so nothing is handed on."
+        }
+      ],
+      "message": "{{ sentence }}",
+      "metadata": {
+        "cinatra": {
+          "purpose": "plain-language-ending-of-a-refusal",
+          "description": "Reached only if the run_refuse step before it does not fail the run: the same sentence as the closing message, then the end."
+        }
+      }
+    },
+    "read_approved": {
+      "component_type": "ApiNode",
+      "id": "read_approved",
+      "name": "Read the approved text of each follow-up mail",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "artifact_content_read",
+        "input": {
+          "references": "{# pyagentspec-input-hint (do not remove): {{ references }} #}{{ references | tojson }}",
+          "objectType": "@cinatra-ai/email:body",
+          "maxBytes": 262144
+        },
+        "agent_run_id": "{{ agent_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "references",
+          "type": "array",
+          "default": []
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "contents",
+          "type": "array",
+          "default": []
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Reads the text of the approved revision of each mail that is handed on, in the order of the mails, each as an email body. A mail that was made again has another text than the one this run wrote, and the delivery agent refuses a mail whose text is not the text of its revision. An entry the application cannot read answers no text, and hand_on refuses it. It writes nothing."
+        }
+      }
+    },
+    "hand_on_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "hand_on_wrap",
+      "name": "Hand the approved mails and their texts to the last step",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Hands the approved mails, their approved texts, the recipients and days they are checked against and what the delivery agent also needs to hand_on as ONE JSON object, every backtick written as \\u0060. It reads nothing and calls nothing."
+        }
+      },
+      "inputs": [
+        {
+          "title": "approvedMails",
+          "default": null
+        },
+        {
+          "title": "contents",
+          "default": null
+        },
+        {
+          "title": "listRef",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "callToAction",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "recipients",
+          "default": null
+        },
+        {
+          "title": "followUpDays",
+          "default": null
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{\"mails\": {{ approvedMails | tojson | replace('`', '\\\\u0060') }}, \"contents\": {{ contents | tojson | replace('`', '\\\\u0060') }}, \"recipientsRef\": {{ listRef | tojson | replace('`', '\\\\u0060') }}, \"callToAction\": {{ callToAction | tojson | replace('`', '\\\\u0060') }}, \"recipients\": {{ recipients | tojson | replace('`', '\\\\u0060') }}, \"days\": {{ followUpDays | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "hand_on": {
+      "component_type": "PluginExtractNode",
+      "id": "hand_on",
+      "name": "Hand on the approved mails, one bundle for each day",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Builds one bundle for each follow-up day that has a mail to hand on; a day without one gets no bundle. Each bundle carries the day, the recipient list, the call to action, the mails of that day as a draft bundle in the form the delivery agent reads (type and data.drafts, one draft for each contact, each with its approved text), and the approved revision of each mail with its contact. It refuses a text that could not be read whole at the approved revision. The checks that mails makes before the review hold again here for what is handed on, because a mail can be made again during the review: a recipient who was handed in, with that recipient's name and address, a day that was entered, one mail for each recipient and day, a subject, a text, the call to action in it, and no text twice. It reads and writes nothing."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The approved follow-up mails could not be read, so nothing is handed on."
         },
         {
           "title": "followUpBundles",
@@ -3046,11 +3560,6 @@
               }
             }
           }
-        },
-        {
-          "title": "mailCount",
-          "type": "integer",
-          "default": 0
         }
       ],
       "branches": [
@@ -3059,10 +3568,9 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. It was told nothing about the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
-        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. It was told nothing about the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | .sentence // \"\"",
-        "followUpBundles": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. It was told nothing about the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | .followUpBundles // []",
-        "mailCount": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def answer: [.answer | if type == \"string\" then (try fromjson catch null) else null end] | .[0]; def result: answer as $a | .artifacts as $A | .mails as $M | . as $in | if ($a | type) != \"object\" or $a.approved != true or ($a.review | type) != \"object\" or (($a.review.decision == \"approved\" or $a.review.decision == \"waived\") | not) then {sentence: \"The review of the follow-up mails was not approved, so nothing is handed on.\"} elif ($M | type) != \"array\" or ($A | type) != \"array\" or ($M | length) == 0 or ($A | length) != ($M | length) or (all(range(0; $M | length) as $i | $A[$i] as $f | $M[$i] as $m | ($f | type) == \"object\" and ($f.artifactId | trimmed) != null and ($f.representationRevisionId | trimmed) != null and $f.contactId == $m.contactId and $f.followUpDay == $m.followUpDay; .) | not) or ([$A[].artifactId] | unique | length) != ($A | length) then {sentence: \"The filed follow-up mails do not match the mails that were written, so nothing is handed on.\"} elif ($a.review.targets | type) != \"array\" or ($a.review.targets | length) == 0 or (all($a.review.targets[]; . as $t | ($t | type) == \"object\" and any($A[]; .artifactId == $t.artifactId and .representationRevisionId == $t.representationRevisionId)) | not) then {sentence: \"The review approved another version of a follow-up mail than the one this run wrote, so nothing is handed on. Start the follow-ups again.\"} elif ($a.review.comment == null or (($a.review.comment | type) == \"string\" and ($a.review.comment | trimmed) == null) | not) then {sentence: \"The approval of the follow-up mails came with typed words. This run cannot tell a remark from a change request, so nothing is handed on.\"} elif ([$a.review.targets[].artifactId] | unique | length) != ($A | length) then {sentence: \"The run was told of the approval of \\([$a.review.targets[].artifactId] | unique | length) of \\($A | length) follow-up mails only. It was told nothing about the others, so nothing is handed on.\"} else {verdict: \"ok\", mailCount: ($M | length), followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: [$M[] | select(.followUpDay == $day)]}}, emailBodies: [$A[] | select(.followUpDay == $day) | {artifactId, representationRevisionId, contactId}]}))} end; result | .mailCount // 0"
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def result: .mails as $P | (if (.contents | type) == \"array\" then .contents else [] end) as $C | (.callToAction | trimmed) as $cta | . as $in | if ($P | type) != \"array\" or ($P | length) == 0 or $cta == null or ($in.recipients | type) != \"array\" or ($in.days | type) != \"array\" then {sentence: \"The approved follow-up mails could not be read, so nothing is handed on.\"} else (first(range(0; $P | length) as $i | $P[$i] as $p | ($C[$i] // null) as $c | \"\\({name: $p.recipientName, email: $p.recipientEmail} | named) on day \\($p.followUpDay)\" as $who | (first($in.recipients[] | select(.recipientId == $p.contactId and .recipientId == $p.recipientId)) // null) as $r | if $r == null then \"An approved follow-up mail is for a recipient who was not handed in, so nothing is handed on.\" elif ($p.recipientEmail | trimmed) == null or $p.recipientEmail != $r.email or $p.recipientName != ($r.name // \"\") then \"The approved follow-up mail for \\({name: $r.name, email: $r.email} | named) names another person or address than its recipient, so nothing is handed on.\" elif any($in.days[]; . == $p.followUpDay) | not then \"An approved follow-up mail for \\({name: $r.name, email: $r.email} | named) is for a day that was not entered, so nothing is handed on.\" elif any($P[0:$i][]; .contactId == $p.contactId and .followUpDay == $p.followUpDay) then \"There is more than one approved follow-up mail for \\($who), so nothing is handed on.\" elif ($p.subject | trimmed) == null then \"The approved follow-up mail for \\($who) has no subject, so nothing is handed on.\" elif ($c | type) != \"object\" or $c.artifactId != $p.artifactId or $c.representationRevisionId != $p.representationRevisionId or ($c.text | type) != \"string\" or $c.truncated == true then \"The approved text of the follow-up mail for \\($who) could not be read, so nothing is handed on.\" elif ($c.text | trimmed) == null then \"The approved follow-up mail for \\($who) has no text, so nothing is handed on.\" elif ($c.text | index($cta)) == null then \"The approved text of the follow-up mail for \\($who) does not carry the call to action, so nothing is handed on.\" elif any($C[0:$i][]; (.text | jstrim) == ($c.text | jstrim)) then \"The approved follow-up mail for \\($who) has the same text as another mail, so nothing is handed on.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else [range(0; $P | length) as $i | $P[$i] + {body: $C[$i].text}] as $M | {verdict: \"ok\", followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | [$M[] | select(.followUpDay == $day)] as $D | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: ($D | map(del(.artifactId, .representationRevisionId)))}}, emailBodies: ($D | map({artifactId, representationRevisionId, contactId}))}))} end end; result | if .verdict == null then \"refused\" else .verdict end",
+        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def result: .mails as $P | (if (.contents | type) == \"array\" then .contents else [] end) as $C | (.callToAction | trimmed) as $cta | . as $in | if ($P | type) != \"array\" or ($P | length) == 0 or $cta == null or ($in.recipients | type) != \"array\" or ($in.days | type) != \"array\" then {sentence: \"The approved follow-up mails could not be read, so nothing is handed on.\"} else (first(range(0; $P | length) as $i | $P[$i] as $p | ($C[$i] // null) as $c | \"\\({name: $p.recipientName, email: $p.recipientEmail} | named) on day \\($p.followUpDay)\" as $who | (first($in.recipients[] | select(.recipientId == $p.contactId and .recipientId == $p.recipientId)) // null) as $r | if $r == null then \"An approved follow-up mail is for a recipient who was not handed in, so nothing is handed on.\" elif ($p.recipientEmail | trimmed) == null or $p.recipientEmail != $r.email or $p.recipientName != ($r.name // \"\") then \"The approved follow-up mail for \\({name: $r.name, email: $r.email} | named) names another person or address than its recipient, so nothing is handed on.\" elif any($in.days[]; . == $p.followUpDay) | not then \"An approved follow-up mail for \\({name: $r.name, email: $r.email} | named) is for a day that was not entered, so nothing is handed on.\" elif any($P[0:$i][]; .contactId == $p.contactId and .followUpDay == $p.followUpDay) then \"There is more than one approved follow-up mail for \\($who), so nothing is handed on.\" elif ($p.subject | trimmed) == null then \"The approved follow-up mail for \\($who) has no subject, so nothing is handed on.\" elif ($c | type) != \"object\" or $c.artifactId != $p.artifactId or $c.representationRevisionId != $p.representationRevisionId or ($c.text | type) != \"string\" or $c.truncated == true then \"The approved text of the follow-up mail for \\($who) could not be read, so nothing is handed on.\" elif ($c.text | trimmed) == null then \"The approved follow-up mail for \\($who) has no text, so nothing is handed on.\" elif ($c.text | index($cta)) == null then \"The approved text of the follow-up mail for \\($who) does not carry the call to action, so nothing is handed on.\" elif any($C[0:$i][]; (.text | jstrim) == ($c.text | jstrim)) then \"The approved follow-up mail for \\($who) has the same text as another mail, so nothing is handed on.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else [range(0; $P | length) as $i | $P[$i] + {body: $C[$i].text}] as $M | {verdict: \"ok\", followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | [$M[] | select(.followUpDay == $day)] as $D | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: ($D | map(del(.artifactId, .representationRevisionId)))}}, emailBodies: ($D | map({artifactId, representationRevisionId, contactId}))}))} end end; result | .sentence // \"\"",
+        "followUpBundles": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def oneline: explode | map(if isws or . < 32 or . == 127 or . == 47 or . == 92 then 32 else . end) | implode | split(\" \") | map(select(. != \"\")) | join(\" \"); def named: ((.name | trimmed) // .email // \"a recipient\") | oneline | if length > 36 then .[0:36] + \"...\" else . end; def result: .mails as $P | (if (.contents | type) == \"array\" then .contents else [] end) as $C | (.callToAction | trimmed) as $cta | . as $in | if ($P | type) != \"array\" or ($P | length) == 0 or $cta == null or ($in.recipients | type) != \"array\" or ($in.days | type) != \"array\" then {sentence: \"The approved follow-up mails could not be read, so nothing is handed on.\"} else (first(range(0; $P | length) as $i | $P[$i] as $p | ($C[$i] // null) as $c | \"\\({name: $p.recipientName, email: $p.recipientEmail} | named) on day \\($p.followUpDay)\" as $who | (first($in.recipients[] | select(.recipientId == $p.contactId and .recipientId == $p.recipientId)) // null) as $r | if $r == null then \"An approved follow-up mail is for a recipient who was not handed in, so nothing is handed on.\" elif ($p.recipientEmail | trimmed) == null or $p.recipientEmail != $r.email or $p.recipientName != ($r.name // \"\") then \"The approved follow-up mail for \\({name: $r.name, email: $r.email} | named) names another person or address than its recipient, so nothing is handed on.\" elif any($in.days[]; . == $p.followUpDay) | not then \"An approved follow-up mail for \\({name: $r.name, email: $r.email} | named) is for a day that was not entered, so nothing is handed on.\" elif any($P[0:$i][]; .contactId == $p.contactId and .followUpDay == $p.followUpDay) then \"There is more than one approved follow-up mail for \\($who), so nothing is handed on.\" elif ($p.subject | trimmed) == null then \"The approved follow-up mail for \\($who) has no subject, so nothing is handed on.\" elif ($c | type) != \"object\" or $c.artifactId != $p.artifactId or $c.representationRevisionId != $p.representationRevisionId or ($c.text | type) != \"string\" or $c.truncated == true then \"The approved text of the follow-up mail for \\($who) could not be read, so nothing is handed on.\" elif ($c.text | trimmed) == null then \"The approved follow-up mail for \\($who) has no text, so nothing is handed on.\" elif ($c.text | index($cta)) == null then \"The approved text of the follow-up mail for \\($who) does not carry the call to action, so nothing is handed on.\" elif any($C[0:$i][]; (.text | jstrim) == ($c.text | jstrim)) then \"The approved follow-up mail for \\($who) has the same text as another mail, so nothing is handed on.\" else empty end) // null) as $s | if $s != null then {sentence: $s} else [range(0; $P | length) as $i | $P[$i] + {body: $C[$i].text}] as $M | {verdict: \"ok\", followUpBundles: ([$M[].followUpDay] | unique | map(. as $day | [$M[] | select(.followUpDay == $day)] as $D | {followUpDay: $day, confirmedRecipientsRef: $in.recipientsRef, callToAction: $in.callToAction, draftBundle: {type: \"@cinatra-ai/campaigns:email-draft-bundle\", data: {drafts: ($D | map(del(.artifactId, .representationRevisionId)))}}, emailBodies: ($D | map({artifactId, representationRevisionId, contactId}))}))} end end; result | .followUpBundles // []"
       },
       "llm_config": null,
       "retry": false,
@@ -3072,7 +3580,7 @@
     "hand_on_branch": {
       "component_type": "BranchingNode",
       "id": "hand_on_branch",
-      "name": "Hand on only what the review approved",
+      "name": "End with the bundles only when they hold",
       "metadata": {
         "cinatra": {
           "riskClass": "read_only",
@@ -3112,7 +3620,7 @@
         {
           "title": "sentence",
           "type": "string",
-          "default": "The review of the follow-up mails could not be read, so nothing is handed on."
+          "default": "The approved follow-up mails could not be read, so nothing is handed on."
         },
         {
           "title": "agent_run_id",
@@ -3143,7 +3651,7 @@
         {
           "title": "sentence",
           "type": "string",
-          "default": "The review of the follow-up mails could not be read, so nothing is handed on."
+          "default": "The approved follow-up mails could not be read, so nothing is handed on."
         }
       ],
       "message": "{{ sentence }}",
@@ -3163,9 +3671,14 @@
           "title": "mailCount",
           "type": "integer",
           "default": 0
+        },
+        {
+          "title": "writtenCount",
+          "type": "integer",
+          "default": 0
         }
       ],
-      "message": "{% if mailCount == 1 %}1 follow-up mail was written and reviewed.{% else %}{{ mailCount }} follow-up mails were written and reviewed.{% endif %} This agent has not sent any of them.",
+      "message": "{% if mailCount == 0 %}No follow-up mail was approved, so nothing is handed on.{% elif writtenCount == 1 %}The follow-up mail is handed on.{% else %}{{ mailCount }} of {{ writtenCount }} follow-up mails {% if mailCount == 1 %}is{% else %}are{% endif %} handed on.{% endif %} This agent sends nothing.",
       "metadata": {
         "cinatra": {
           "purpose": "plain-language-follow-up-ending"
@@ -3259,13 +3772,7 @@
               }
             }
           },
-          "description": "One bundle for each follow-up day, with the reviewed mails of that day in the form the delivery agent reads."
-        },
-        {
-          "title": "followupBundleRef",
-          "type": "string",
-          "default": "",
-          "description": "The saved record of all follow-up mails of this run."
+          "description": "One bundle for each follow-up day that has a mail to hand on, with the approved mails of that day in the form the delivery agent reads."
         }
       ]
     },
