@@ -197,35 +197,38 @@ const written = (inputs) => inputs.recipients.flatMap((r) => inputs.followUpDays
   subject: `About day ${day} for ${r.name}`, body: `Hello ${r.name},\n\nmore after "${r.firstSubject}" (${day}).\n\n${CTA}`, followUpDay: day,
 })));
 
-// The answers core main hands a resumed review. A person's Continue: the approve envelope of
-// src/lib/artifacts/artifact-review-rejection.ts, whose targets are the ONE mail of the decided
-// review. A waived review: the envelope of packages/agents/src/execution.ts, which names every mail.
-// There is no answer for a decline.
-const envelope = (decision, targets, comment = null) => JSON.stringify({ approved: true, review: { envelopeVersion: 1, decision, reviewTaskId: "t", comment, targets } });
-const approve = (targets, comment) => envelope("approved", targets, comment);
-const waive = (targets) => envelope("waived", targets);
+// The answers the application hands a resumed review (src/lib/artifacts/artifact-review-rejection.ts,
+// packages/agents/src/declared-review-decisions.ts and packages/agents/src/execution.ts in
+// cinatra-ai/cinatra). `targets` and `comment` are those of the ONE decision whose answer is sent;
+// `artifacts` states the decision on each mail, in the order the review step named them.
+const envelope = (decision, targets, artifacts, comment = null) =>
+  JSON.stringify({ approved: true, review: { envelopeVersion: 1, decision, reviewTaskId: "t", comment, targets, ...(artifacts ? { artifacts } : {}) } });
+const waive = (targets) => envelope("waived", targets, targets.map((t) => ({ ...t, decision: "waived", comment: null })));
 
 /**
- * The answer of the reviews of several mails, one after the other. `steps` says for each mail what the
- * person does: "continue", or "change" for a typed change request. Core resumes the run once, when
- * all are decided, with the newest approval; a change request on a mail after the first writes no
- * answer of its own and nothing is written again, so the approval of an earlier mail is carried
- * (carryDeclaredReviewDecision in packages/agents/src/lifecycle-repair-store.ts).
+ * The answer of the reviews of several mails. `steps` says for each mail what the person did:
+ * "continue"; "change" for a typed change request that led to no new revision; `{ note }` for a note
+ * sent with Continue; `{ again }` for a mail that was made again at that revision and continued with.
  */
 const reviewed = (steps) => (targets) => {
   assert.equal(steps.length, targets.length);
-  assert.equal(steps[0], "continue", "a change request on the first mail leaves its review open");
-  return approve([targets[steps.lastIndexOf("continue")]]);
+  const artifacts = targets.map((t, i) => (steps[i] === "change"
+    ? { ...t, decision: "not_approved", comment: "Do not send this one" }
+    : { ...t, ...(steps[i].again ? { representationRevisionId: steps[i].again } : {}), decision: "approved", comment: steps[i].note ?? null }));
+  const sent = artifacts.findLast((a) => a.decision === "approved") ?? artifacts[0];
+  return envelope("approved", [{ artifactId: sent.artifactId, representationRevisionId: sent.representationRevisionId }], artifacts, sent.comment);
 };
 
 /**
  * One run. `change` alters the saved mails, `record` the saved record around
- * them, `filing` the answer of the filing. The review is waived, the one
- * answer that approves several mails, unless `answer` gives the review's answer.
+ * them, `filing` the answer of the filing. The person continues with every mail
+ * unless `answer` gives the review's answer. `again` holds the texts of mails
+ * that were made again, by revision, and `reading` alters what the read of the
+ * approved texts answers.
  * `soft` lets the run go on after a refusal, as if the host had not failed it.
  */
-function run(c, { change = (mails) => mails, record = (data) => data, filing = (a) => a, answer = waive, soft = false } = {}) {
-  const log = { modelCalls: [], filed: [], reviews: [], sentence: null, refusals: 0 };
+function run(c, { change = (mails) => mails, record = (data) => data, filing = (a) => a, answer = (t) => reviewed(t.map(() => "continue"))(t), again = {}, reading = (contents) => contents, soft = false } = {}) {
+  const log = { modelCalls: [], filed: [], reviews: [], readBack: [], sentence: null, refusals: 0 };
   let saved;
   const host = (tool, input) => {
     if (tool === "run_refuse") {
@@ -244,6 +247,16 @@ function run(c, { change = (mails) => mails, record = (data) => data, filing = (
       }));
       return filing({ artifacts, reviewTargets: JSON.stringify(artifacts.map(({ artifactId, representationRevisionId }) => ({ artifactId, representationRevisionId }))) });
     }
+    if (tool === "artifact_content_read" && log.reviews.length > 0) {
+      assert.equal(input.objectType, "@cinatra-ai/email:body");
+      const references = JSON.parse(input.references);
+      assert.ok(references.length >= 1 && references.length <= 100, "the host reads 1 to 100 references");
+      log.readBack.push(references);
+      const texts = { ...Object.fromEntries(log.filed[0].members.map((m, i) => [`rev-${i + 1}`, m.body])), ...again };
+      return { contents: reading(references.map((x) => (Object.hasOwn(texts, x.representationRevisionId)
+        ? { ...x, text: texts[x.representationRevisionId], truncated: false }
+        : { ...x, text: null, truncated: false, reason: "revision-not-resolvable" }))) };
+    }
     return reads(c, { [SAVED_REF]: saved })(tool, input);
   };
   const model = (body, inputs) => {
@@ -258,7 +271,7 @@ function run(c, { change = (mails) => mails, record = (data) => data, filing = (
   };
   try {
     const r = trace(oas, { from: "cadence_wrap", stops: ["end"], given: startOf(c), host, model, review });
-    return { ...log, visited: r.visited, outputs: r.outputs };
+    return { ...log, visited: r.visited, outputs: r.outputs, counts: ["mailCount", "writtenCount"].map((k) => r.produced.get(`decisions.${k}`)) };
   } catch (e) {
     if (!(e instanceof RunRefused)) throw e;
     return { ...log, outputs: null };
@@ -565,72 +578,124 @@ test("the run waits at the application's review of all filed mails, and no road 
     walk("start");
     return seen;
   };
-  assert.equal(reach("review_mails").has("hand_on"), false, "a road goes round the review");
+  for (const id of ["decisions", "read_approved", "hand_on"]) assert.equal(reach("review_mails").has(id), false, "a road goes round the review");
   assert.equal(reach("none").has("hand_on"), true);
-});
-
-test("only an approval of the revisions this run filed hands anything on", () => {
-  const target = (artifactId, representationRevisionId) => [{ artifactId, representationRevisionId }];
-  const cases = [
-    ["an answer that is no approval", (t) => JSON.stringify({ review: JSON.parse(approve(t)).review }), /was not approved/],
-    ["no answer", () => "", /was not approved/],
-    ["a plain word", () => "yes", /was not approved/],
-    ["approved without a review", () => JSON.stringify({ approved: true }), /was not approved/],
-    ["a mail that was written again", () => approve(target("mail-6", "rev-6b")), /another version of a follow-up mail/],
-    ["a mail of another run", () => approve(target("mail-9", "rev-1")), /another version of a follow-up mail/],
-    ["no revision", () => approve([]), /another version of a follow-up mail/],
-  ];
-  for (const [what, answer, words] of cases) {
-    const r = run(campaign(), { answer });
-    assert.equal(r.outputs, null, `${what}: the run handed something on`);
-    plain(r.sentence);
-    assert.match(r.sentence, words, what);
-  }
 });
 
 const ONE = () => campaign(PEOPLE.slice(0, 1), [3]);
 const TWO = () => campaign(PEOPLE.slice(0, 2), [3]);
-const handedOn = (r) => r.outputs.followUpBundles.flatMap((b) => b.emailBodies.map(({ artifactId, representationRevisionId }) => ({ artifactId, representationRevisionId })));
+const handedOn = (r) => r.outputs.followUpBundles.flatMap((b) => b.emailBodies.map((x) => [x.artifactId, x.representationRevisionId]));
+const filedAt = (...numbers) => numbers.map((n) => [`mail-${n}`, `rev-${n}`]);
 function nothingHandedOn(r, words, what) {
   assert.equal(r.outputs, null, `${what}: the run handed something on`);
   plain(r.sentence);
   assert.match(r.sentence, words, what);
 }
 
-test("one mail that a person approved is handed on, at the approved revision", () => {
-  const r = run(ONE(), { answer: reviewed(["continue"]) });
-  assert.equal(r.sentence, null);
-  assert.deepEqual(handedOn(r), [{ artifactId: "mail-1", representationRevisionId: "rev-1" }]);
-});
-
-test("a change asked for on the second of two mails: the answer approves the first mail only, and the run refuses", () => {
-  nothingHandedOn(run(TWO(), { answer: reviewed(["continue", "change"]) }), /approval of 1 of 2 follow-up mails only/, "a change on mail 2");
-});
-
-test("several mails reviewed by a person are refused: the answer never proves more than one of them", () => {
-  for (const steps of [["continue", "continue"], ["continue", "change", "continue"], ["continue", "continue", "change"]]) {
-    const r = run(campaign(PEOPLE.slice(0, steps.length), [3]), { answer: reviewed(steps) });
-    nothingHandedOn(r, new RegExp(`approval of 1 of ${steps.length} follow-up mails only`), steps.join(", "));
-  }
-});
-
-test("an approval with typed words is refused, also for one mail: the run cannot tell a remark from a change request", () => {
-  nothingHandedOn(run(ONE(), { answer: (t) => approve(t, "make this shorter") }), /came with typed words/, "a note");
-  nothingHandedOn(run(TWO(), { answer: (t) => approve(t, "make this shorter") }), /came with typed words/, "a note on all");
-  for (const blank of ["", " \n "]) assert.equal(run(ONE(), { answer: (t) => approve(t, blank) }).sentence, null, "a blank note is no words");
-});
-
-test("a waived review, and one approval that names every mail, hand on exactly the filed revisions", () => {
-  for (const answer of [waive, (t) => approve(t)]) {
+test("an answer that is no approval, or does not decide each filed mail once, hands nothing on", () => {
+  const all = (t) => JSON.parse(reviewed(t.map(() => "continue"))(t));
+  const changed = (change) => (t) => { const a = all(t); change(a.review.artifacts, a); return JSON.stringify(a); };
+  const EACH = /did not answer with one decision on each follow-up mail/;
+  for (const [what, answer, words] of [
+    ["an answer that is no approval", (t) => JSON.stringify({ review: all(t).review }), /was not approved/],
+    ["no answer", () => "", /was not approved/],
+    ["a plain word", () => "yes", /was not approved/],
+    ["approved without a review", () => JSON.stringify({ approved: true }), /was not approved/],
+    ["an answer without the decision on each mail", (t) => envelope("approved", t), EACH],
+    ["a mail that is not named", changed((x) => x.pop()), EACH],
+    ["a mail that is named twice", changed((x) => x.push(x[0])), EACH],
+    ["a mail that is named twice instead of another", changed((x) => { x[5] = x[0]; }), EACH],
+    ["a mail of another run", changed((x) => { x[5].artifactId = "mail-9"; }), EACH],
+    ["a mail without a revision", changed((x) => { x[5].representationRevisionId = " "; }), EACH],
+    ["a decision this flow does not know", changed((x) => { x[5].decision = "later"; }), EACH],
+    ["a mail without a decision", changed((x) => { delete x[5].decision; }), EACH],
+  ]) {
     const r = run(campaign(), { answer });
-    assert.deepEqual(handedOn(r), [1, 2, 3, 4, 5, 6].map((n) => ({ artifactId: `mail-${n}`, representationRevisionId: `rev-${n}` })));
+    nothingHandedOn(r, words, what);
+    assert.equal(r.readBack.length, 0, `${what}: a text was read`);
   }
 });
 
-test("mails that a policy takes out of the review are not proven, so the run refuses", () => {
-  nothingHandedOn(run(campaign(), { answer: (t) => approve(t.slice(0, 5)) }), /approval of 5 of 6 follow-up mails only/, "one mail left out");
-  assert.doesNotMatch(run(campaign(), { answer: (t) => approve(t.slice(0, 5)) }).sentence, /asked for/, "nobody reviewed the mail that was left out");
-  nothingHandedOn(run(TWO(), { answer: (t) => approve([t[0], t[0]]) }), /approval of 1 of 2 follow-up mails only/, "one mail named twice");
+test("several mails a person continued with are all handed on, at the filed revisions", () => {
+  const r = run(campaign(), { answer: reviewed(Array(6).fill("continue")) });
+  assert.equal(r.sentence, null);
+  assert.deepEqual(handedOn(r), filedAt(1, 2, 3, 4, 5, 6));
+  assert.deepEqual(r.counts, [6, 6]);
+  assert.deepEqual(handedOn(run(ONE(), { answer: reviewed(["continue"]) })), filedAt(1));
+});
+
+test("a mail that was not approved is handed on nowhere, wherever it stands", () => {
+  for (const out of [1, 2, 3, 4, 5, 6]) {
+    const r = run(campaign(), { answer: reviewed([1, 2, 3, 4, 5, 6].map((n) => (n === out ? "change" : "continue"))) });
+    const kept = [1, 2, 3, 4, 5, 6].filter((n) => n !== out);
+    assert.equal(r.sentence, null);
+    assert.deepEqual(handedOn(r), filedAt(...kept));
+    assert.deepEqual(r.readBack[0].map((x) => x.artifactId), kept.map((n) => `mail-${n}`), "another text was read");
+    const drafts = r.outputs.followUpBundles.flatMap((b) => b.draftBundle.data.drafts.map((d) => [b.followUpDay, d.contactId, d.recipientName, d.recipientEmail, d.subject, d.followUpDay]));
+    assert.deepEqual(drafts, kept.map((n) => {
+      const [p, day] = [PEOPLE[(n - 1) % 3], n <= 3 ? 3 : 7];
+      return [day, p.contactId, p.name, p.email, `About day ${day} for ${p.name}`, day];
+    }));
+    assert.deepEqual(r.counts, [5, 6]);
+  }
+});
+
+test("the order in which the answer names the mails does not matter", () => {
+  const answer = (t) => {
+    const a = JSON.parse(reviewed(["continue", "change", "continue", "continue", "continue", "change"])(t));
+    a.review.artifacts.reverse();
+    return JSON.stringify(a);
+  };
+  assert.deepEqual(handedOn(run(campaign(), { answer })), filedAt(1, 3, 4, 5));
+});
+
+test("a day with no approved mail gets no bundle", () => {
+  const r = run(campaign(), { answer: reviewed(["continue", "change", "continue", "change", "change", "change"]) });
+  assert.deepEqual(r.outputs.followUpBundles.map((b) => b.followUpDay), [3]);
+  assert.deepEqual(handedOn(r), filedAt(1, 3));
+});
+
+test("no approved mail: the run ends with the plain closing sentence and hands nothing on", () => {
+  const r = run(campaign(), { answer: reviewed(Array(6).fill("change")) });
+  assert.equal(r.refusals, 0);
+  assert.deepEqual(r.outputs, { followUpBundles: [], followupBundleRef: SAVED_REF });
+  assert.deepEqual(r.counts, [0, 6]);
+  assert.equal(r.visited.at(-1), "followup_summary");
+  assert.equal(r.readBack.length, 0, "a text was read");
+});
+
+test("a mail that was made again is handed on at the approved revision, with that revision's text", () => {
+  const text = `Hello Ben, shorter now. ${CTA}`;
+  const r = run(TWO(), { answer: reviewed(["continue", { again: "rev-2b", note: "Better" }]), again: { "rev-2b": text } });
+  assert.deepEqual(handedOn(r), [["mail-1", "rev-1"], ["mail-2", "rev-2b"]]);
+  const [first, second] = r.outputs.followUpBundles[0].draftBundle.data.drafts;
+  assert.equal(first.body, r.filed[0].members[0].body);
+  assert.equal(second.body, text);
+  assert.equal(second.recipientEmail, PEOPLE[1].email);
+  // The delivery agent compares the text of the bundle with the text of the revision.
+  assert.deepEqual(deliver(r.outputs.followUpBundles[0], { "rev-1": first.body, "rev-2b": text }).map((x) => x[5]), [first.body, text]);
+});
+
+test("a note sent with Continue changes nothing: the mail is approved", () => {
+  const r = run(TWO(), { answer: reviewed([{ note: "Fine as it is" }, { note: "Good" }]) });
+  assert.deepEqual(handedOn(r), filedAt(1, 2));
+});
+
+test("a waived review hands on every mail", () => {
+  assert.deepEqual(handedOn(run(campaign(), { answer: waive })), filedAt(1, 2, 3, 4, 5, 6));
+});
+
+test("an approved text that cannot be handed on ends the run with a plain sentence", () => {
+  const one = (change) => (contents) => contents.map((x, i) => (i === 1 ? { ...x, ...change } : x));
+  const UNREAD = /^The approved text of the follow-up mail for Ben O'Hill on day 3 could not be read, so nothing is handed on\.$/;
+  for (const [what, more, words] of [
+    ["a text that is not there", { reading: one({ text: null, reason: "not-found" }) }, UNREAD],
+    ["a text that was cut", { reading: one({ truncated: true }) }, UNREAD],
+    ["a text of another revision", { reading: one({ representationRevisionId: "rev-2c" }) }, UNREAD],
+    ["a text of another mail", { reading: one({ artifactId: "mail-1" }) }, UNREAD],
+    ["a shorter answer", { reading: (contents) => contents.slice(0, 1) }, UNREAD],
+    ["a remade mail without the call to action", { answer: reviewed(["continue", { again: "rev-2b" }]), again: { "rev-2b": "Hello Ben." } }, /for Ben O'Hill on day 3 does not carry the call to action/],
+  ]) nothingHandedOn(run(TWO(), more), words, what);
 });
 
 for (const [what, filing] of [
@@ -654,27 +719,28 @@ for (const [what, filing] of [
 
 test("the flow has no step that sends: it calls the application's reads, filing and refusal only", () => {
   const tools = new Set(Object.values(refs).filter((n) => n.component_type === "ApiNode").map((n) => n.data.tool).filter(Boolean));
-  assert.deepEqual([...tools].sort(), ["artifact_materialize", "objects_read", "run_refuse"]);
+  assert.deepEqual([...tools].sort(), ["artifact_content_read", "artifact_materialize", "objects_read", "run_refuse"]);
 });
 
 // ---- the delivery agent accepts the bundle of one day ----
 
-/** Runs the delivery agent's own check steps on one day's bundle, as if it were saved as its own record. */
-function deliver(bundle, filed) {
+/** Runs the delivery agent's own check steps on one day's bundle, as if it were saved as its own record. `texts` holds the text of each revision. */
+function deliver(bundle, texts) {
   const day = {
     list: campaign().list, first: bundle.draftBundle,
-    released: filed.map((m, i) => ({ artifactId: `mail-${i + 1}`, representationRevisionId: `rev-${i + 1}`, text: m.body, truncated: false })),
+    released: bundle.emailBodies.map((b) => ({ artifactId: b.artifactId, representationRevisionId: b.representationRevisionId, text: texts[b.representationRevisionId], truncated: false })),
     start: { confirmedRecipientsRef: bundle.confirmedRecipientsRef, approvedDraftBundleRef: FIRST_REF, emailBodies: bundle.emailBodies, callToAction: bundle.callToAction, agent_run_id: "run-2" },
   };
   return readByDelivery(day);
 }
+const filedTexts = (r) => Object.fromEntries(r.filed[0].members.map((m, i) => [`rev-${i + 1}`, m.body]));
 
 test("the delivery agent's own input checks accept the bundle of one day, and refuse two days in one bundle", () => {
   const r = run(campaign());
   const [first, second] = r.outputs.followUpBundles;
   for (const bundle of [first, second]) {
     assert.deepEqual(
-      deliver(bundle, r.filed[0].members).map(([id, name, email, , subject]) => [id, name, email, subject]),
+      deliver(bundle, filedTexts(r)).map(([id, name, email, , subject]) => [id, name, email, subject]),
       PEOPLE.map((p) => [p.contactId, p.name, p.email, `About day ${bundle.followUpDay} for ${p.name}`]),
     );
   }
@@ -683,5 +749,11 @@ test("the delivery agent's own input checks accept the bundle of one day, and re
     emailBodies: [...first.emailBodies, ...second.emailBodies],
     draftBundle: { ...first.draftBundle, data: { drafts: [...first.draftBundle.data.drafts, ...second.draftBundle.data.drafts] } },
   };
-  assert.equal(deliver(both, r.filed[0].members), null);
+  assert.equal(deliver(both, filedTexts(r)), null);
+});
+
+test("the delivery agent's own input checks accept a bundle that leaves out a mail that was not approved", () => {
+  const r = run(campaign(), { answer: reviewed(["continue", "change", "continue", "continue", "continue", "continue"]) });
+  const [first] = r.outputs.followUpBundles;
+  assert.deepEqual(deliver(first, filedTexts(r)).map(([id, , email]) => [id, email]), [PEOPLE[0], PEOPLE[2]].map((p) => [p.contactId, p.email]));
 });
