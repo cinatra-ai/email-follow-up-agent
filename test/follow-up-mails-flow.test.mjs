@@ -25,7 +25,7 @@ import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const oas = JSON.parse(readFileSync(join(here, "..", "cinatra", "oas.json"), "utf8"));
-const delivery = JSON.parse(readFileSync(join(here, "fixtures", "email-delivery-agent-0.1.9.oas.json"), "utf8"));
+const delivery = JSON.parse(readFileSync(join(here, "fixtures", "email-delivery-agent-0.1.10.oas.json"), "utf8"));
 const refs = oas.$referenced_components;
 
 /** The host's bounds on a refusal sentence (cinatra src/lib/extension-tool-dispatch.ts). */

@@ -3798,7 +3798,7 @@
         "cinatra": {
           "type": "flow",
           "packageName": "@cinatra-ai/email-delivery-agent",
-          "packageVersion": "0.1.9",
+          "packageVersion": "0.1.10",
           "embeddedDifferences": [
             {
               "step": "sender_given_wrap",
