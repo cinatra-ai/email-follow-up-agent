@@ -3,7 +3,7 @@
   "component_type": "Flow",
   "id": "email-delivery-flow",
   "name": "Email Delivery Agent",
-  "description": "Owner-controlled email delivery. Sending an email is an external write, so the application holds the send step until a person decides on its publish card: the card shows the rows the send step declares (the sending mailbox, the recipients, the emails and the call to action), and the run reaches the send only after the person chose to send; a decline ends the run before the send. The flow draws no confirmation of its own. A filing step files one recipient record per confirmed recipient, and a read step resolves the approved draft bundle and the confirmed recipient list into the recipients and the email bodies the send mails, which are the values the card shows. The send is the flow's one model step: its model is given only the two ids of each approved email and calls the email connector's email_send once for each, and the host fills each call's address, subject and text from the released decision. A fixed passthrough step then reads from the host which approved emails were handed to the mail connector, and the run ends with plain sentences on those counts; handed over is not delivered.",
+  "description": "Owner-controlled email delivery. Sending an email is an external write, so the application holds each of the flow's two sending steps until a person decides on its publish card. The first is the test: the person types one address, and the first approved email goes there with \"[Test] \" before its subject. The flow then reads from the host whether the test email was handed to the mail connector and only then goes on to the real send; a bad address, a decline or a test email that was not handed over ends the run, so the real send cannot be confirmed in a run without a test email. Nothing is sent to the list before the send card, and the test goes only to the address the person typed and released on its card. The other emails are not test-sent. The second is the real send: its card shows the rows the send step declares (the sending mailbox, the recipients, the emails and the address the test email went to, which the person is asked to look at before allowing the send), and the run reaches the send only after the person chose to send; a decline ends the run before the send. The flow draws no confirmation of the send of its own. A filing step files one recipient record per confirmed recipient, and a read step resolves the approved draft bundle and the confirmed recipient list into the recipients and the email bodies the send mails, which are the values the card shows. Each of the two sends is a model step, and the flow has no other: its model is given only the two ids of each approved email and calls the email connector's email_send once for each, and the host fills each call's address, subject and text from the released decision. A fixed passthrough step then reads from the host which approved emails were handed to the mail connector, and the run ends with plain sentences on those counts; handed over is not delivered.",
   "metadata": {
     "cinatra": {
       "type": "flow",
@@ -245,6 +245,45 @@
     },
     {
       "$component_ref": "resolve_send_refused"
+    },
+    {
+      "$component_ref": "test_address_gate"
+    },
+    {
+      "$component_ref": "test_address_wrap"
+    },
+    {
+      "$component_ref": "test_address_check"
+    },
+    {
+      "$component_ref": "test_address_branch"
+    },
+    {
+      "$component_ref": "test_address_refuse"
+    },
+    {
+      "$component_ref": "test_address_refused"
+    },
+    {
+      "$component_ref": "test_send"
+    },
+    {
+      "$component_ref": "test_items_used"
+    },
+    {
+      "$component_ref": "test_sent_wrap"
+    },
+    {
+      "$component_ref": "test_sent_check"
+    },
+    {
+      "$component_ref": "test_sent_branch"
+    },
+    {
+      "$component_ref": "test_sent_refuse"
+    },
+    {
+      "$component_ref": "test_sent_refused"
     },
     {
       "$component_ref": "send"
@@ -694,13 +733,13 @@
     },
     {
       "component_type": "ControlFlowEdge",
-      "name": "resolve_send_branch_to_send",
+      "name": "resolve_send_branch_ok_to_test_address_gate",
       "from_node": {
         "$component_ref": "resolve_send_branch"
       },
       "from_branch": "ok",
       "to_node": {
-        "$component_ref": "send"
+        "$component_ref": "test_address_gate"
       }
     },
     {
@@ -894,6 +933,160 @@
       "name": "sender_refused_to_end",
       "from_node": {
         "$component_ref": "sender_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_address_gate_to_test_address_wrap",
+      "from_node": {
+        "$component_ref": "test_address_gate"
+      },
+      "to_node": {
+        "$component_ref": "test_address_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_address_wrap_to_test_address_check",
+      "from_node": {
+        "$component_ref": "test_address_wrap"
+      },
+      "to_node": {
+        "$component_ref": "test_address_check"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_address_check_to_test_address_branch",
+      "from_node": {
+        "$component_ref": "test_address_check"
+      },
+      "to_node": {
+        "$component_ref": "test_address_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_address_branch_ok_to_test_send",
+      "from_node": {
+        "$component_ref": "test_address_branch"
+      },
+      "to_node": {
+        "$component_ref": "test_send"
+      },
+      "from_branch": "ok"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_send_to_test_items_used",
+      "from_node": {
+        "$component_ref": "test_send"
+      },
+      "to_node": {
+        "$component_ref": "test_items_used"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_items_used_to_test_sent_wrap",
+      "from_node": {
+        "$component_ref": "test_items_used"
+      },
+      "to_node": {
+        "$component_ref": "test_sent_wrap"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_sent_wrap_to_test_sent_check",
+      "from_node": {
+        "$component_ref": "test_sent_wrap"
+      },
+      "to_node": {
+        "$component_ref": "test_sent_check"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_sent_check_to_test_sent_branch",
+      "from_node": {
+        "$component_ref": "test_sent_check"
+      },
+      "to_node": {
+        "$component_ref": "test_sent_branch"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_sent_branch_ok_to_send",
+      "from_node": {
+        "$component_ref": "test_sent_branch"
+      },
+      "to_node": {
+        "$component_ref": "send"
+      },
+      "from_branch": "ok"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_address_branch_default_to_test_address_refuse",
+      "from_node": {
+        "$component_ref": "test_address_branch"
+      },
+      "to_node": {
+        "$component_ref": "test_address_refuse"
+      },
+      "from_branch": "default"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_address_refuse_to_test_address_refused",
+      "from_node": {
+        "$component_ref": "test_address_refuse"
+      },
+      "to_node": {
+        "$component_ref": "test_address_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_address_refused_to_end",
+      "from_node": {
+        "$component_ref": "test_address_refused"
+      },
+      "to_node": {
+        "$component_ref": "end"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_sent_branch_default_to_test_sent_refuse",
+      "from_node": {
+        "$component_ref": "test_sent_branch"
+      },
+      "to_node": {
+        "$component_ref": "test_sent_refuse"
+      },
+      "from_branch": "default"
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_sent_refuse_to_test_sent_refused",
+      "from_node": {
+        "$component_ref": "test_sent_refuse"
+      },
+      "to_node": {
+        "$component_ref": "test_sent_refused"
+      }
+    },
+    {
+      "component_type": "ControlFlowEdge",
+      "name": "test_sent_refused_to_end",
+      "from_node": {
+        "$component_ref": "test_sent_refused"
       },
       "to_node": {
         "$component_ref": "end"
@@ -1896,6 +2089,258 @@
         "$component_ref": "sender_refused"
       },
       "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_address_gate_userResponse_to_test_address_wrap_address",
+      "source_node": {
+        "$component_ref": "test_address_gate"
+      },
+      "source_output": "userResponse",
+      "destination_node": {
+        "$component_ref": "test_address_wrap"
+      },
+      "destination_input": "address"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "resolve_send_recipients_to_test_address_wrap_recipients",
+      "source_node": {
+        "$component_ref": "resolve_send"
+      },
+      "source_output": "recipients",
+      "destination_node": {
+        "$component_ref": "test_address_wrap"
+      },
+      "destination_input": "recipients"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "resolve_send_emailBodies_to_test_address_wrap_bodies",
+      "source_node": {
+        "$component_ref": "resolve_send"
+      },
+      "source_output": "emailBodies",
+      "destination_node": {
+        "$component_ref": "test_address_wrap"
+      },
+      "destination_input": "bodies"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_address_wrap_output_to_test_address_check_text",
+      "source_node": {
+        "$component_ref": "test_address_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "test_address_check"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "sender_value_senderEmail_to_test_send_senderEmail",
+      "source_node": {
+        "$component_ref": "sender_value"
+      },
+      "source_output": "senderEmail",
+      "destination_node": {
+        "$component_ref": "test_send"
+      },
+      "destination_input": "senderEmail"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_address_check_recipients_to_test_send_recipients",
+      "source_node": {
+        "$component_ref": "test_address_check"
+      },
+      "source_output": "recipients",
+      "destination_node": {
+        "$component_ref": "test_send"
+      },
+      "destination_input": "recipients"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_address_check_emailBodies_to_test_send_emailBodies",
+      "source_node": {
+        "$component_ref": "test_address_check"
+      },
+      "source_output": "emailBodies",
+      "destination_node": {
+        "$component_ref": "test_send"
+      },
+      "destination_input": "emailBodies"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_items_used_items_to_test_sent_wrap_items",
+      "source_node": {
+        "$component_ref": "test_items_used"
+      },
+      "source_output": "items",
+      "destination_node": {
+        "$component_ref": "test_sent_wrap"
+      },
+      "destination_input": "items"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_address_check_emailBodies_to_test_sent_wrap_tested",
+      "source_node": {
+        "$component_ref": "test_address_check"
+      },
+      "source_output": "emailBodies",
+      "destination_node": {
+        "$component_ref": "test_sent_wrap"
+      },
+      "destination_input": "tested"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_address_check_recipients_to_test_sent_wrap_recipients",
+      "source_node": {
+        "$component_ref": "test_address_check"
+      },
+      "source_output": "recipients",
+      "destination_node": {
+        "$component_ref": "test_sent_wrap"
+      },
+      "destination_input": "recipients"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_sent_check_testAddress_to_send_testAddress",
+      "source_node": {
+        "$component_ref": "test_sent_check"
+      },
+      "source_output": "testAddress",
+      "destination_node": {
+        "$component_ref": "send"
+      },
+      "destination_input": "testAddress"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_sent_wrap_output_to_test_sent_check_text",
+      "source_node": {
+        "$component_ref": "test_sent_wrap"
+      },
+      "source_output": "output",
+      "destination_node": {
+        "$component_ref": "test_sent_check"
+      },
+      "destination_input": "text"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_address_check_verdict_to_test_address_branch_verdict",
+      "source_node": {
+        "$component_ref": "test_address_check"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "test_address_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_address_check_sentence_to_test_address_refuse_sentence",
+      "source_node": {
+        "$component_ref": "test_address_check"
+      },
+      "source_output": "sentence",
+      "destination_node": {
+        "$component_ref": "test_address_refuse"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_address_check_sentence_to_test_address_refused_sentence",
+      "source_node": {
+        "$component_ref": "test_address_check"
+      },
+      "source_output": "sentence",
+      "destination_node": {
+        "$component_ref": "test_address_refused"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_sent_check_verdict_to_test_sent_branch_verdict",
+      "source_node": {
+        "$component_ref": "test_sent_check"
+      },
+      "source_output": "verdict",
+      "destination_node": {
+        "$component_ref": "test_sent_branch"
+      },
+      "destination_input": "verdict"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_sent_check_sentence_to_test_sent_refuse_sentence",
+      "source_node": {
+        "$component_ref": "test_sent_check"
+      },
+      "source_output": "sentence",
+      "destination_node": {
+        "$component_ref": "test_sent_refuse"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "test_sent_check_sentence_to_test_sent_refused_sentence",
+      "source_node": {
+        "$component_ref": "test_sent_check"
+      },
+      "source_output": "sentence",
+      "destination_node": {
+        "$component_ref": "test_sent_refused"
+      },
+      "destination_input": "sentence"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_agent_run_id_to_test_address_refuse_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "agent_run_id",
+      "destination_node": {
+        "$component_ref": "test_address_refuse"
+      },
+      "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_agent_run_id_to_test_sent_refuse_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "agent_run_id",
+      "destination_node": {
+        "$component_ref": "test_sent_refuse"
+      },
+      "destination_input": "agent_run_id"
+    },
+    {
+      "component_type": "DataFlowEdge",
+      "name": "start_agent_run_id_to_test_items_used_agent_run_id",
+      "source_node": {
+        "$component_ref": "start"
+      },
+      "source_output": "agent_run_id",
+      "destination_node": {
+        "$component_ref": "test_items_used"
+      },
+      "destination_input": "agent_run_id"
     }
   ],
   "$referenced_components": {
@@ -3228,7 +3673,7 @@
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "The agent reads the approved draft bundle and the confirmed recipient list, the two references of the run, and resolves them into what the send mails: the recipients (the address of each draft as the send chooses it) and the approved bodies (the body revision the run hands in for each mailed draft, joined to that draft by its contact or, when the bodies name no contact, by its position in the bundle, compared with the body of that draft, with the draft's contact and the address and subject of that draft, the same ones the Recipients line of that draft shows). The send step takes the recipients and the bodies from this step only, so the publish card, and the decision a person releases there, hold what the send mails. It also hands on the call to action the card's Call to action row shows, and only one that the text of every mailed body carries, so the card never shows a call to action the send does not mail. A body that cannot be joined to exactly one draft or is not the body of its draft, a mailed draft without a body, a contact or a subject (SUBJECT_MISSING), one contact or one artifact named twice, more than 50 bodies, drafts or confirmed recipients (TOO_MANY_BODIES, TOO_MANY_DRAFTS, TOO_MANY_RECIPIENTS, counted before anything is read), a bundle with nothing to mail, a run without a call to action (CALL_TO_ACTION_MISSING) or a mailed body without it (CALL_TO_ACTION_NOT_IN_EMAIL) ends the run before the card. The read happens in generic steps: objects_read for the list and the bundle, the host's batch artifact_content_read for the body of each mailed draft and no other body, jq checks in between, and run_refuse for a refusal; this step compares each body read with its draft (trailing white space aside) and checks the call to action, then answers ok with the three values, or the sentence the run fails with. Nothing is written.",
+          "description": "The agent reads the approved draft bundle and the confirmed recipient list, the two references of the run, and resolves them into what the send mails: the recipients (the address of each draft as the send chooses it) and the approved bodies (the body revision the run hands in for each mailed draft, joined to that draft by its contact or, when the bodies name no contact, by its position in the bundle, compared with the body of that draft, with the draft's contact and the address and subject of that draft, the same ones the Recipients line of that draft shows). The send step takes the recipients and the bodies from this step only, so the publish card, and the decision a person releases there, hold what the send mails. It also hands on the call to action, and only one that the text of every mailed body carries, so the emails the card shows all hold it. A body that cannot be joined to exactly one draft or is not the body of its draft, a mailed draft without a body, a contact or a subject (SUBJECT_MISSING), one contact or one artifact named twice, more than 50 bodies, drafts or confirmed recipients (TOO_MANY_BODIES, TOO_MANY_DRAFTS, TOO_MANY_RECIPIENTS, counted before anything is read), a bundle with nothing to mail, a run without a call to action (CALL_TO_ACTION_MISSING) or a mailed body without it (CALL_TO_ACTION_NOT_IN_EMAIL) ends the run before the card. The read happens in generic steps: objects_read for the list and the bundle, the host's batch artifact_content_read for the body of each mailed draft and no other body, jq checks in between, and run_refuse for a refusal; this step compares each body read with its draft (trailing white space aside) and checks the call to action, then answers ok with the three values, or the sentence the run fails with. Nothing is written.",
           "packageName": "@cinatra-ai/email-delivery-agent",
           "publishes": false
         }
@@ -3323,7 +3768,7 @@
         {
           "title": "callToAction",
           "type": "string",
-          "description": "The call to action the run names, trimmed, handed on only when the text of every body the send mails carries it. The publish card's Call to action row shows it.",
+          "description": "The call to action the run names, trimmed, handed on only when the text of every body the send mails carries it. The send step takes it with the emails.",
           "default": ""
         }
       ],
@@ -3352,7 +3797,7 @@
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "ok goes on to send, the publishing step; every other verdict goes to resolve_send_refuse, which fails the run with the check's sentence before the publish card."
+          "description": "ok goes on to the test email (test_address_gate), and only after it to send; every other verdict goes to resolve_send_refuse, which fails the run with the check's sentence before the publish card."
         }
       },
       "inputs": [
@@ -3439,7 +3884,7 @@
       "data": {
         "agent_id": "email-delivery-agent",
         "system": "You send the emails a person approved, one tool call for each. Return a single JSON object {\"answer\": \"<one short neutral line>\"}, nothing else.\n\nThe application asked the person before this step runs: it held the run in front of you on its own publish card, and you run only after the person chose to send there. Ask nothing of your own and never wait for a person.\n\n## What you are given\n\nThe user message lists the approved emails, one per line, each as a JSON object with exactly two members: `artifactId` and `representationRevisionId`. That list is all you are given.\n\n## Tool discipline\n\nYou may call exactly one tool: `email_send`. Call nothing else.\n\n## What you do\n\n1. For EACH line of the list, in the order given, call `email_send` exactly once with only the two members of that line, copied exactly: `{ \"artifactId\": <artifactId>, \"representationRevisionId\": <representationRevisionId> }`.\n2. Never pass a recipient, a subject, a body or any other argument. The application fills the recipient, the subject and the text from what the person approved, and it refuses a call that carries any of them.\n3. Never call `email_send` twice for one line, and never for an id that is not on the list.\n4. When a call is refused or fails, do not retry it: go on with the next line.\n5. When every line was tried once, return {\"answer\": \"Each approved email was tried once.\"}. Report no count and no result of your own: the step after you reads from the application which emails were handed to the mail connector.",
-        "user": "{# pyagentspec-input-hint: {{ senderEmail }} {{ recipients }} {{ emailBodies }} {{ callToAction }} #}{% if senderEmail is defined and recipients is defined and callToAction is defined %}{% endif %}Send each approved email once.\n\nApproved emails:\n{% for b in emailBodies %}{% if b is mapping %}{\"artifactId\": {{ b['artifactId'] | tojson }}, \"representationRevisionId\": {{ b['representationRevisionId'] | tojson }}}\n{% endif %}{% endfor %}",
+        "user": "{# pyagentspec-input-hint: {{ senderEmail }} {{ recipients }} {{ emailBodies }} {{ callToAction }} {{ testAddress }} #}{% if senderEmail is defined and recipients is defined and callToAction is defined and testAddress is defined %}{% endif %}Send each approved email once.\n\nApproved emails:\n{% for b in emailBodies %}{% if b is mapping %}{\"artifactId\": {{ b['artifactId'] | tojson }}, \"representationRevisionId\": {{ b['representationRevisionId'] | tojson }}}\n{% endif %}{% endfor %}",
         "cinatra_llm": {
           "preferredProvider": "openai",
           "preferredModel": "gpt-5.5"
@@ -3521,7 +3966,12 @@
         {
           "title": "callToAction",
           "type": "string",
-          "description": "The call to action of the emails, as the read step handed it on after it found it in the text of every body the send mails; the publish card shows it"
+          "description": "The call to action of the emails, as the read step handed it on after it found it in the text of every body the send mails; it stands in the text of each email the card shows"
+        },
+        {
+          "title": "testAddress",
+          "type": "string",
+          "description": "The address the test email of this run went to, from the check of the test send. It has no default: only a run whose test email was handed over has it. The publish card shows it"
         }
       ],
       "outputs": [
@@ -3570,15 +4020,15 @@
               "input": "emailBodies"
             },
             {
-              "label": "Call to action",
-              "input": "callToAction"
+              "label": "Test email sent to (look at it before you allow the send)",
+              "input": "testAddress"
             }
           ],
           "tools": [
             "email_send"
           ],
           "packageName": "@cinatra-ai/email-delivery-agent",
-          "description": "The flow's one publishing step: a model step on the model bridge (/api/llm-bridge) that calls the email connector's email_send once for each approved email. Sending an email is an external write, so the application stops the run in front of this step and shows its publish card with the four rows declared here (From, Recipients, Emails, Call to action); the run reaches the step only after the person chose to send, and a decline ends the run before this step, so nothing is sent. The step's inputs all come by data edges from the start node (the sender) and from the read step (the recipients, the emails, the call to action), and the application copies every input into the publish decision. The model is given only the artifact id and the revision id of each approved email (the user text renders those two members of each entry of emailBodies and nothing else), and it passes only those two to email_send. The host fills each call's address and subject from the Recipients line that carries the call's artifact id and its text from that revision, all from the released decision; it refuses a call that carries a recipient, a subject or a body, a call for an item the card did not show, and a second call for one item. The step declares its one tool in metadata.cinatra.tools: the model is offered email_send and no other tool, and the application uses the person's released decision only for a step that declares the tool it calls. The step's answer is one neutral line; the step after it reads from the host which items were handed to the mail connector."
+          "description": "The real send, the second of the flow's two publishing steps (the first is test_send); the run comes here only after the host recorded the test email as handed over. It is a model step on the model bridge (/api/llm-bridge) that calls the email connector's email_send once for each approved email. Sending an email is an external write, so the application stops the run in front of this step and shows its publish card with the four rows declared here (From, Recipients, Emails, and the address the test email went to under the label \"Test email sent to (look at it before you allow the send)\"); the run reaches the step only after the person chose to send, and a decline ends the run before this step, so nothing is sent. The person's answer on this card is also the answer about the test email: when it did not arrive or is not right, the person does not allow the send. The step's inputs all come by data edges from the start node (the sender) and from the read step (the recipients, the emails, the call to action) and the check of the test send (the test address), and the application copies every input into the publish decision. The model is given only the artifact id and the revision id of each approved email (the user text renders those two members of each entry of emailBodies and nothing else), and it passes only those two to email_send. The host fills each call's address and subject from the Recipients line that carries the call's artifact id and its text from that revision, all from the released decision; it refuses a call that carries a recipient, a subject or a body, a call for an item the card did not show, and a second call for one item. The step declares its one tool in metadata.cinatra.tools: the model is offered email_send and no other tool, and the application uses the person's released decision only for a step that declares the tool it calls. The step's answer is one neutral line; the step after it reads from the host which items were handed to the mail connector."
         }
       }
     },
@@ -3876,7 +4326,7 @@
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "Keeps the rows whose id is one address (text with no white space and exactly one @ between two parts that are not empty), whose title is text that is not empty and whose detail is text, each address once (compared without case), in the read's order, as {id, title, detail}. At least one such row, and no more than the cap, answers pick with the rows. An answer that is not a list answers failed, no such row answers empty, more rows than the cap answers toomany; each of these ends the run with its own sentence (sender_value). A program error or null leaves the outputs at their defaults, which end the run as a failed read."
+          "description": "Keeps the rows whose id is one address in ASCII letters, digits and signs (one @; before it parts joined by single dots, none empty; after it a domain of at least two labels joined by single dots, each of letters, digits and hyphens; an international domain in its xn-- form; a mailbox with other letters is not taken), whose title is text that is not empty and whose detail is text, each address once (compared without case), in the read's order, as {id, title, detail}. At least one such row, and no more than the cap, answers pick with the rows. An answer that is not a list answers failed, no such row answers empty, more rows than the cap answers toomany; each of these ends the run with its own sentence (sender_value). A program error or null leaves the outputs at their defaults, which end the run as a failed read."
         }
       },
       "inputs": [
@@ -3903,8 +4353,8 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def isaddr: type == \"string\" and (jstrim) == . and length > 2 and (explode | all(.[]; isws | not)) and (split(\"@\") | length) == 2 and (split(\"@\") | all(.[]; length > 0)); def okrow: type == \"object\" and (.id | isaddr) and (.title | type) == \"string\" and (.title | jstrim) != \"\" and (.detail | type) == \"string\"; def result: if .read != \"ok\" or (.senders | type) != \"array\" then {verdict: \"failed\", rows: []} else (if (.cap | type) == \"number\" then .cap else 0 end) as $cap | (reduce (.senders[] | select(okrow)) as $r ({seen: {}, rows: []}; ($r.id | ascii_downcase) as $k | if .seen[$k] then . else .seen[$k] = true | .rows += [{id: $r.id, title: $r.title, detail: $r.detail}] end) | .rows) as $O | if ($O | length) == 0 then {verdict: \"empty\", rows: []} elif ($O | length) > $cap then {verdict: \"toomany\", rows: []} else {verdict: \"pick\", rows: $O} end end; result | .verdict // \"\"",
-        "rows": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def isaddr: type == \"string\" and (jstrim) == . and length > 2 and (explode | all(.[]; isws | not)) and (split(\"@\") | length) == 2 and (split(\"@\") | all(.[]; length > 0)); def okrow: type == \"object\" and (.id | isaddr) and (.title | type) == \"string\" and (.title | jstrim) != \"\" and (.detail | type) == \"string\"; def result: if .read != \"ok\" or (.senders | type) != \"array\" then {verdict: \"failed\", rows: []} else (if (.cap | type) == \"number\" then .cap else 0 end) as $cap | (reduce (.senders[] | select(okrow)) as $r ({seen: {}, rows: []}; ($r.id | ascii_downcase) as $k | if .seen[$k] then . else .seen[$k] = true | .rows += [{id: $r.id, title: $r.title, detail: $r.detail}] end) | .rows) as $O | if ($O | length) == 0 then {verdict: \"empty\", rows: []} elif ($O | length) > $cap then {verdict: \"toomany\", rows: []} else {verdict: \"pick\", rows: $O} end end; result | .rows // []"
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def hostchar: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) or . == 45; def boxchar: hostchar or (. as $c | any(33, 35, 36, 37, 38, 39, 42, 43, 47, 61, 63, 94, 95, 96, 123, 124, 125, 126; . == $c)); def boxok: length <= 64 and (split(\".\") | length > 0 and all(.[]; length > 0 and (explode | all(.[]; boxchar)))); def hostok: length <= 253 and (split(\".\") | length > 1 and all(.[]; length > 0 and length <= 63 and (startswith(\"-\") or endswith(\"-\") | not) and (explode | all(.[]; hostchar))) and (.[-1] | explode | all(.[]; . >= 48 and . <= 57) | not)); def isaddr: type == \"string\" and length <= 254 and (split(\"@\") | length == 2 and (.[0] | boxok) and (.[1] | hostok)); def okrow: type == \"object\" and (.id | isaddr) and (.title | type) == \"string\" and (.title | jstrim) != \"\" and (.detail | type) == \"string\"; def result: if .read != \"ok\" or (.senders | type) != \"array\" then {verdict: \"failed\", rows: []} else (if (.cap | type) == \"number\" then .cap else 0 end) as $cap | (reduce (.senders[] | select(okrow)) as $r ({seen: {}, rows: []}; ($r.id | ascii_downcase) as $k | if .seen[$k] then . else .seen[$k] = true | .rows += [{id: $r.id, title: $r.title, detail: $r.detail}] end) | .rows) as $O | if ($O | length) == 0 then {verdict: \"empty\", rows: []} elif ($O | length) > $cap then {verdict: \"toomany\", rows: []} else {verdict: \"pick\", rows: $O} end end; result | .verdict // \"\"",
+        "rows": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def hostchar: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) or . == 45; def boxchar: hostchar or (. as $c | any(33, 35, 36, 37, 38, 39, 42, 43, 47, 61, 63, 94, 95, 96, 123, 124, 125, 126; . == $c)); def boxok: length <= 64 and (split(\".\") | length > 0 and all(.[]; length > 0 and (explode | all(.[]; boxchar)))); def hostok: length <= 253 and (split(\".\") | length > 1 and all(.[]; length > 0 and length <= 63 and (startswith(\"-\") or endswith(\"-\") | not) and (explode | all(.[]; hostchar))) and (.[-1] | explode | all(.[]; . >= 48 and . <= 57) | not)); def isaddr: type == \"string\" and length <= 254 and (split(\"@\") | length == 2 and (.[0] | boxok) and (.[1] | hostok)); def okrow: type == \"object\" and (.id | isaddr) and (.title | type) == \"string\" and (.title | jstrim) != \"\" and (.detail | type) == \"string\"; def result: if .read != \"ok\" or (.senders | type) != \"array\" then {verdict: \"failed\", rows: []} else (if (.cap | type) == \"number\" then .cap else 0 end) as $cap | (reduce (.senders[] | select(okrow)) as $r ({seen: {}, rows: []}; ($r.id | ascii_downcase) as $k | if .seen[$k] then . else .seen[$k] = true | .rows += [{id: $r.id, title: $r.title, detail: $r.detail}] end) | .rows) as $O | if ($O | length) == 0 then {verdict: \"empty\", rows: []} elif ($O | length) > $cap then {verdict: \"toomany\", rows: []} else {verdict: \"pick\", rows: $O} end end; result | .rows // []"
       },
       "llm_config": null,
       "retry": false,
@@ -3958,7 +4408,7 @@
           "requiresApproval": true,
           "autoSkipWhenInputsPresent": false,
           "surfaceGateInputs": true,
-          "description": "The one input pause of this flow, reached only when the calling agent handed in no sender: it offers the addresses the person may send from, and the one picked is the From of the send. It approves nothing: the send is still held by the application's publish card. The application draws this step from the choice it declares.",
+          "description": "An input pause, reached only when the calling agent handed in no sender: it offers the addresses the person may send from, and the one picked is the From of the send. It approves nothing: the send is still held by the application's publish card. The application draws this step from the choice it declares.",
           "choice": {
             "rowsFrom": "senders",
             "selection": "one",
@@ -4032,7 +4482,7 @@
         "cinatra": {
           "riskClass": "read_only",
           "requiresApproval": false,
-          "description": "Answers ok with the one sender the send uses: the one the run was started with (trimmed), when it is one address (the same check the rows of the read pass: no white space, a line break included, and exactly one @ between two parts that are not empty), else the address of the one row the choice offered and the person picked ({\"selected\":[{\"id\",\"title\"}]}), taken from the offered rows and never from the answer's title. A sender the run was started with that is not one address is not replaced by a pick: the run fails with its own sentence. Every other case answers the sentence the run fails with: no sending address could be read, none exists, there are more than the choice can show, or none was picked. A program error or null leaves the outputs at their defaults, which also end the run."
+          "description": "Answers ok with the one sender the send uses: the one the run was started with (trimmed), when it is one address (the same check the rows of the read pass), else the address of the one row the choice offered and the person picked ({\"selected\":[{\"id\",\"title\"}]}), taken from the offered rows and never from the answer's title. A sender the run was started with that is not one address is not replaced by a pick: the run fails with its own sentence. Every other case answers the sentence the run fails with: no sending address could be read, none exists, there are more than the choice can show, or none was picked (an answer that does not hold exactly one entry, and a valid one, is no pick). A program error or null leaves the outputs at their defaults, which also end the run."
         }
       },
       "inputs": [
@@ -4064,9 +4514,9 @@
       "input_mapping": {},
       "output_mapping": {},
       "output_values": {
-        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def textof: if type == \"string\" then . else \"\" end; def picks: (if (.answer | type) == \"string\" then (.answer | try fromjson catch null) else null end) as $a | if ($a | type) == \"object\" and ($a.selected | type) == \"array\" then [$a.selected[] | select(type == \"object\" and (.id | type) == \"string\") | .id] | unique else [] end; def isaddr: type == \"string\" and (jstrim) == . and length > 2 and (explode | all(.[]; isws | not)) and (split(\"@\") | length) == 2 and (split(\"@\") | all(.[]; length > 0)); def result: (.given | textof) as $g | if ($g | jstrim) != \"\" then (($g | jstrim) as $t | if ($t | isaddr) then {verdict: \"ok\", senderEmail: $t} else {sentence: \"The sender the run was started with is not one email address, so nothing is sent.\"} end) else (if (.rows | type) == \"array\" then .rows else [] end) as $R | if .rowsVerdict == \"empty\" then {sentence: \"No connected mailbox has a sending address, so nothing is sent.\"} elif .rowsVerdict == \"toomany\" then {sentence: \"There are more sending addresses than the choice can show, so nothing is sent.\"} elif .rowsVerdict != \"pick\" then {sentence: \"The sending addresses could not be read, so nothing is sent.\"} else picks as $P | if ($P | length) != 1 then {sentence: \"No sending address was picked, so nothing is sent.\"} else ([$R[] | select(type == \"object\" and (.id | type) == \"string\" and .id == $P[0])] | .[0]) as $row | if $row == null then {sentence: \"No sending address was picked, so nothing is sent.\"} else {verdict: \"ok\", senderEmail: $row.id} end end end end; result | .verdict // \"refused\"",
-        "senderEmail": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def textof: if type == \"string\" then . else \"\" end; def picks: (if (.answer | type) == \"string\" then (.answer | try fromjson catch null) else null end) as $a | if ($a | type) == \"object\" and ($a.selected | type) == \"array\" then [$a.selected[] | select(type == \"object\" and (.id | type) == \"string\") | .id] | unique else [] end; def isaddr: type == \"string\" and (jstrim) == . and length > 2 and (explode | all(.[]; isws | not)) and (split(\"@\") | length) == 2 and (split(\"@\") | all(.[]; length > 0)); def result: (.given | textof) as $g | if ($g | jstrim) != \"\" then (($g | jstrim) as $t | if ($t | isaddr) then {verdict: \"ok\", senderEmail: $t} else {sentence: \"The sender the run was started with is not one email address, so nothing is sent.\"} end) else (if (.rows | type) == \"array\" then .rows else [] end) as $R | if .rowsVerdict == \"empty\" then {sentence: \"No connected mailbox has a sending address, so nothing is sent.\"} elif .rowsVerdict == \"toomany\" then {sentence: \"There are more sending addresses than the choice can show, so nothing is sent.\"} elif .rowsVerdict != \"pick\" then {sentence: \"The sending addresses could not be read, so nothing is sent.\"} else picks as $P | if ($P | length) != 1 then {sentence: \"No sending address was picked, so nothing is sent.\"} else ([$R[] | select(type == \"object\" and (.id | type) == \"string\" and .id == $P[0])] | .[0]) as $row | if $row == null then {sentence: \"No sending address was picked, so nothing is sent.\"} else {verdict: \"ok\", senderEmail: $row.id} end end end end; result | .senderEmail // \"\"",
-        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def textof: if type == \"string\" then . else \"\" end; def picks: (if (.answer | type) == \"string\" then (.answer | try fromjson catch null) else null end) as $a | if ($a | type) == \"object\" and ($a.selected | type) == \"array\" then [$a.selected[] | select(type == \"object\" and (.id | type) == \"string\") | .id] | unique else [] end; def isaddr: type == \"string\" and (jstrim) == . and length > 2 and (explode | all(.[]; isws | not)) and (split(\"@\") | length) == 2 and (split(\"@\") | all(.[]; length > 0)); def result: (.given | textof) as $g | if ($g | jstrim) != \"\" then (($g | jstrim) as $t | if ($t | isaddr) then {verdict: \"ok\", senderEmail: $t} else {sentence: \"The sender the run was started with is not one email address, so nothing is sent.\"} end) else (if (.rows | type) == \"array\" then .rows else [] end) as $R | if .rowsVerdict == \"empty\" then {sentence: \"No connected mailbox has a sending address, so nothing is sent.\"} elif .rowsVerdict == \"toomany\" then {sentence: \"There are more sending addresses than the choice can show, so nothing is sent.\"} elif .rowsVerdict != \"pick\" then {sentence: \"The sending addresses could not be read, so nothing is sent.\"} else picks as $P | if ($P | length) != 1 then {sentence: \"No sending address was picked, so nothing is sent.\"} else ([$R[] | select(type == \"object\" and (.id | type) == \"string\" and .id == $P[0])] | .[0]) as $row | if $row == null then {sentence: \"No sending address was picked, so nothing is sent.\"} else {verdict: \"ok\", senderEmail: $row.id} end end end end; result | .sentence // \"The sending addresses could not be read, so nothing is sent.\""
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def textof: if type == \"string\" then . else \"\" end; def picks: (if (.answer | type) == \"string\" then (.answer | try fromjson catch null) else null end) as $a | if ($a | type) == \"object\" and ($a.selected | type) == \"array\" and ($a.selected | length) == 1 and ($a.selected[0] | type) == \"object\" and ($a.selected[0].id | type) == \"string\" then [$a.selected[0].id] else [] end; def hostchar: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) or . == 45; def boxchar: hostchar or (. as $c | any(33, 35, 36, 37, 38, 39, 42, 43, 47, 61, 63, 94, 95, 96, 123, 124, 125, 126; . == $c)); def boxok: length <= 64 and (split(\".\") | length > 0 and all(.[]; length > 0 and (explode | all(.[]; boxchar)))); def hostok: length <= 253 and (split(\".\") | length > 1 and all(.[]; length > 0 and length <= 63 and (startswith(\"-\") or endswith(\"-\") | not) and (explode | all(.[]; hostchar))) and (.[-1] | explode | all(.[]; . >= 48 and . <= 57) | not)); def isaddr: type == \"string\" and length <= 254 and (split(\"@\") | length == 2 and (.[0] | boxok) and (.[1] | hostok)); def result: (.given | textof) as $g | if ($g | jstrim) != \"\" then (($g | jstrim) as $t | if ($t | isaddr) then {verdict: \"ok\", senderEmail: $t} else {sentence: \"The sender the run was started with is not one email address, so nothing is sent.\"} end) else (if (.rows | type) == \"array\" then .rows else [] end) as $R | if .rowsVerdict == \"empty\" then {sentence: \"No connected mailbox has a sending address, so nothing is sent.\"} elif .rowsVerdict == \"toomany\" then {sentence: \"There are more sending addresses than the choice can show, so nothing is sent.\"} elif .rowsVerdict != \"pick\" then {sentence: \"The sending addresses could not be read, so nothing is sent.\"} else picks as $P | if ($P | length) != 1 then {sentence: \"No sending address was picked, so nothing is sent.\"} else ([$R[] | select(type == \"object\" and (.id | type) == \"string\" and .id == $P[0])] | .[0]) as $row | if $row == null then {sentence: \"No sending address was picked, so nothing is sent.\"} else {verdict: \"ok\", senderEmail: $row.id} end end end end; result | .verdict // \"refused\"",
+        "senderEmail": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def textof: if type == \"string\" then . else \"\" end; def picks: (if (.answer | type) == \"string\" then (.answer | try fromjson catch null) else null end) as $a | if ($a | type) == \"object\" and ($a.selected | type) == \"array\" and ($a.selected | length) == 1 and ($a.selected[0] | type) == \"object\" and ($a.selected[0].id | type) == \"string\" then [$a.selected[0].id] else [] end; def hostchar: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) or . == 45; def boxchar: hostchar or (. as $c | any(33, 35, 36, 37, 38, 39, 42, 43, 47, 61, 63, 94, 95, 96, 123, 124, 125, 126; . == $c)); def boxok: length <= 64 and (split(\".\") | length > 0 and all(.[]; length > 0 and (explode | all(.[]; boxchar)))); def hostok: length <= 253 and (split(\".\") | length > 1 and all(.[]; length > 0 and length <= 63 and (startswith(\"-\") or endswith(\"-\") | not) and (explode | all(.[]; hostchar))) and (.[-1] | explode | all(.[]; . >= 48 and . <= 57) | not)); def isaddr: type == \"string\" and length <= 254 and (split(\"@\") | length == 2 and (.[0] | boxok) and (.[1] | hostok)); def result: (.given | textof) as $g | if ($g | jstrim) != \"\" then (($g | jstrim) as $t | if ($t | isaddr) then {verdict: \"ok\", senderEmail: $t} else {sentence: \"The sender the run was started with is not one email address, so nothing is sent.\"} end) else (if (.rows | type) == \"array\" then .rows else [] end) as $R | if .rowsVerdict == \"empty\" then {sentence: \"No connected mailbox has a sending address, so nothing is sent.\"} elif .rowsVerdict == \"toomany\" then {sentence: \"There are more sending addresses than the choice can show, so nothing is sent.\"} elif .rowsVerdict != \"pick\" then {sentence: \"The sending addresses could not be read, so nothing is sent.\"} else picks as $P | if ($P | length) != 1 then {sentence: \"No sending address was picked, so nothing is sent.\"} else ([$R[] | select(type == \"object\" and (.id | type) == \"string\" and .id == $P[0])] | .[0]) as $row | if $row == null then {sentence: \"No sending address was picked, so nothing is sent.\"} else {verdict: \"ok\", senderEmail: $row.id} end end end end; result | .senderEmail // \"\"",
+        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def textof: if type == \"string\" then . else \"\" end; def picks: (if (.answer | type) == \"string\" then (.answer | try fromjson catch null) else null end) as $a | if ($a | type) == \"object\" and ($a.selected | type) == \"array\" and ($a.selected | length) == 1 and ($a.selected[0] | type) == \"object\" and ($a.selected[0].id | type) == \"string\" then [$a.selected[0].id] else [] end; def hostchar: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) or . == 45; def boxchar: hostchar or (. as $c | any(33, 35, 36, 37, 38, 39, 42, 43, 47, 61, 63, 94, 95, 96, 123, 124, 125, 126; . == $c)); def boxok: length <= 64 and (split(\".\") | length > 0 and all(.[]; length > 0 and (explode | all(.[]; boxchar)))); def hostok: length <= 253 and (split(\".\") | length > 1 and all(.[]; length > 0 and length <= 63 and (startswith(\"-\") or endswith(\"-\") | not) and (explode | all(.[]; hostchar))) and (.[-1] | explode | all(.[]; . >= 48 and . <= 57) | not)); def isaddr: type == \"string\" and length <= 254 and (split(\"@\") | length == 2 and (.[0] | boxok) and (.[1] | hostok)); def result: (.given | textof) as $g | if ($g | jstrim) != \"\" then (($g | jstrim) as $t | if ($t | isaddr) then {verdict: \"ok\", senderEmail: $t} else {sentence: \"The sender the run was started with is not one email address, so nothing is sent.\"} end) else (if (.rows | type) == \"array\" then .rows else [] end) as $R | if .rowsVerdict == \"empty\" then {sentence: \"No connected mailbox has a sending address, so nothing is sent.\"} elif .rowsVerdict == \"toomany\" then {sentence: \"There are more sending addresses than the choice can show, so nothing is sent.\"} elif .rowsVerdict != \"pick\" then {sentence: \"The sending addresses could not be read, so nothing is sent.\"} else picks as $P | if ($P | length) != 1 then {sentence: \"No sending address was picked, so nothing is sent.\"} else ([$R[] | select(type == \"object\" and (.id | type) == \"string\" and .id == $P[0])] | .[0]) as $row | if $row == null then {sentence: \"No sending address was picked, so nothing is sent.\"} else {verdict: \"ok\", senderEmail: $row.id} end end end end; result | .sentence // \"The sending addresses could not be read, so nothing is sent.\""
       },
       "llm_config": null,
       "retry": false,
@@ -4156,6 +4606,589 @@
         "cinatra": {
           "purpose": "plain-language-ending-without-a-sender",
           "description": "Reached only if the run_refuse step before it does not fail the run: the same sentence as the closing message, then the end. Nothing is saved and the send is never reached from here."
+        }
+      }
+    },
+    "test_address_gate": {
+      "component_type": "InputMessageNode",
+      "id": "test_address_gate",
+      "name": "Test address",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": true,
+          "autoSkipWhenInputsPresent": false,
+          "description": "Type the one email address the test email goes to. An address that equals one on the list of recipients is refused. Another spelling, a forwarding or a group address that reaches a recipient is not recognised, so that person would get the test. Write an international domain in its xn-- form. The test sends one email only: the first approved email of the list, after you allow it on the publish card that follows. The other emails are not test-sent; they are listed on the send card, which opens only after the test email was sent. Look at the test email before you allow the send there; if it did not arrive or is not right, choose Do not allow.",
+          "inputMessageSchema": {
+            "type": "object",
+            "properties": {
+              "userResponse": {
+                "type": "string",
+                "title": "Test address",
+                "description": "The one email address that receives the test email. An address that equals one on the list of recipients, compared after trim and in lower case, is refused. Another spelling, a forwarding or a group address that reaches a recipient is not recognised, so that person would get the test. Write an international domain in its xn-- form.",
+                "x-required": true
+              }
+            },
+            "required": [
+              "userResponse"
+            ]
+          }
+        }
+      },
+      "outputs": [
+        {
+          "title": "userResponse",
+          "type": "string"
+        }
+      ]
+    },
+    "test_address_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "test_address_wrap",
+      "name": "Hand the typed address and the first approved email to their check",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Joins the typed address with the recipient lines and the mail bodies the send is built from."
+        }
+      },
+      "inputs": [
+        {
+          "title": "address",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "recipients",
+          "type": "array",
+          "default": []
+        },
+        {
+          "title": "bodies",
+          "type": "array",
+          "default": []
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{\"address\": {{ address | tojson | replace('`', '\\\\u0060') }}, \"recipients\": {{ recipients | tojson | replace('`', '\\\\u0060') }}, \"bodies\": {{ bodies | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "test_address_check": {
+      "component_type": "PluginExtractNode",
+      "id": "test_address_check",
+      "name": "Check the test address and take the first approved email",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Builds the one row the test card shows: the first approved email, to the typed address, when it is one address in ASCII letters, digits and signs (one @; before it parts joined by single dots, none empty; after it a domain of at least two labels joined by single dots, each of letters, digits and hyphens; an international domain in its xn-- form; a mailbox with other letters is not taken), with \"[Test] \" before its subject. An address that equals the address of a recipient as listed is refused; both are compared after trim and in lower case. Another spelling, a forwarding or a group address that reaches a recipient is not recognised, so that person would get the test. Anything else ends the run before a card."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "No test address was given, so nothing is sent."
+        },
+        {
+          "title": "recipients",
+          "type": "array",
+          "default": []
+        },
+        {
+          "title": "emailBodies",
+          "type": "array",
+          "default": []
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def hostchar: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) or . == 45; def boxchar: hostchar or (. as $c | any(33, 35, 36, 37, 38, 39, 42, 43, 47, 61, 63, 94, 95, 96, 123, 124, 125, 126; . == $c)); def boxok: length <= 64 and (split(\".\") | length > 0 and all(.[]; length > 0 and (explode | all(.[]; boxchar)))); def hostok: length <= 253 and (split(\".\") | length > 1 and all(.[]; length > 0 and length <= 63 and (startswith(\"-\") or endswith(\"-\") | not) and (explode | all(.[]; hostchar))) and (.[-1] | explode | all(.[]; . >= 48 and . <= 57) | not)); def addressok: type == \"string\" and length <= 254 and (split(\"@\") | length == 2 and (.[0] | boxok) and (.[1] | hostok)); def result: (.address | trimmed) as $to | (if (.recipients | type) == \"array\" and (.bodies | type) == \"array\" and (.recipients[0] | type) == \"object\" and (.bodies[0] | type) == \"object\" and (.bodies[0].artifactId | type) == \"string\" and .bodies[0].artifactId == .recipients[0].artifactId and all(.recipients[]; type == \"object\" and (.email | type) == \"string\") then [{artifactId: .bodies[0].artifactId, representationRevisionId: .bodies[0].representationRevisionId, subject: .recipients[0].subject}] else [] end) as $E | if $to == null or $to == \"[Approved by operator]\" then {sentence: \"No test address was given, so nothing is sent.\"} elif ($to | addressok) | not then {sentence: \"The test address is not one email address, so nothing is sent.\"} elif ($E | type) != \"array\" or ($E | length) == 0 then {sentence: \"The approved emails of this run could not be checked, so nothing is sent.\"} elif any(.recipients[]; (.email | trimmed // \"\" | ascii_downcase) == ($to | ascii_downcase)) then {sentence: \"The test address is the address of a recipient of these emails, so nothing is sent. Use an address that is not on the list.\"} else {verdict: \"ok\", recipients: ($E | map({artifactId, email: $to, subject: (\"[Test] \" + .subject)})), emailBodies: ($E | map({artifactId, representationRevisionId}))} end; result | if .verdict == \"ok\" then \"ok\" else \"refused\" end",
+        "sentence": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def hostchar: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) or . == 45; def boxchar: hostchar or (. as $c | any(33, 35, 36, 37, 38, 39, 42, 43, 47, 61, 63, 94, 95, 96, 123, 124, 125, 126; . == $c)); def boxok: length <= 64 and (split(\".\") | length > 0 and all(.[]; length > 0 and (explode | all(.[]; boxchar)))); def hostok: length <= 253 and (split(\".\") | length > 1 and all(.[]; length > 0 and length <= 63 and (startswith(\"-\") or endswith(\"-\") | not) and (explode | all(.[]; hostchar))) and (.[-1] | explode | all(.[]; . >= 48 and . <= 57) | not)); def addressok: type == \"string\" and length <= 254 and (split(\"@\") | length == 2 and (.[0] | boxok) and (.[1] | hostok)); def result: (.address | trimmed) as $to | (if (.recipients | type) == \"array\" and (.bodies | type) == \"array\" and (.recipients[0] | type) == \"object\" and (.bodies[0] | type) == \"object\" and (.bodies[0].artifactId | type) == \"string\" and .bodies[0].artifactId == .recipients[0].artifactId and all(.recipients[]; type == \"object\" and (.email | type) == \"string\") then [{artifactId: .bodies[0].artifactId, representationRevisionId: .bodies[0].representationRevisionId, subject: .recipients[0].subject}] else [] end) as $E | if $to == null or $to == \"[Approved by operator]\" then {sentence: \"No test address was given, so nothing is sent.\"} elif ($to | addressok) | not then {sentence: \"The test address is not one email address, so nothing is sent.\"} elif ($E | type) != \"array\" or ($E | length) == 0 then {sentence: \"The approved emails of this run could not be checked, so nothing is sent.\"} elif any(.recipients[]; (.email | trimmed // \"\" | ascii_downcase) == ($to | ascii_downcase)) then {sentence: \"The test address is the address of a recipient of these emails, so nothing is sent. Use an address that is not on the list.\"} else {verdict: \"ok\", recipients: ($E | map({artifactId, email: $to, subject: (\"[Test] \" + .subject)})), emailBodies: ($E | map({artifactId, representationRevisionId}))} end; result | .sentence // \"\"",
+        "recipients": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def hostchar: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) or . == 45; def boxchar: hostchar or (. as $c | any(33, 35, 36, 37, 38, 39, 42, 43, 47, 61, 63, 94, 95, 96, 123, 124, 125, 126; . == $c)); def boxok: length <= 64 and (split(\".\") | length > 0 and all(.[]; length > 0 and (explode | all(.[]; boxchar)))); def hostok: length <= 253 and (split(\".\") | length > 1 and all(.[]; length > 0 and length <= 63 and (startswith(\"-\") or endswith(\"-\") | not) and (explode | all(.[]; hostchar))) and (.[-1] | explode | all(.[]; . >= 48 and . <= 57) | not)); def addressok: type == \"string\" and length <= 254 and (split(\"@\") | length == 2 and (.[0] | boxok) and (.[1] | hostok)); def result: (.address | trimmed) as $to | (if (.recipients | type) == \"array\" and (.bodies | type) == \"array\" and (.recipients[0] | type) == \"object\" and (.bodies[0] | type) == \"object\" and (.bodies[0].artifactId | type) == \"string\" and .bodies[0].artifactId == .recipients[0].artifactId and all(.recipients[]; type == \"object\" and (.email | type) == \"string\") then [{artifactId: .bodies[0].artifactId, representationRevisionId: .bodies[0].representationRevisionId, subject: .recipients[0].subject}] else [] end) as $E | if $to == null or $to == \"[Approved by operator]\" then {sentence: \"No test address was given, so nothing is sent.\"} elif ($to | addressok) | not then {sentence: \"The test address is not one email address, so nothing is sent.\"} elif ($E | type) != \"array\" or ($E | length) == 0 then {sentence: \"The approved emails of this run could not be checked, so nothing is sent.\"} elif any(.recipients[]; (.email | trimmed // \"\" | ascii_downcase) == ($to | ascii_downcase)) then {sentence: \"The test address is the address of a recipient of these emails, so nothing is sent. Use an address that is not on the list.\"} else {verdict: \"ok\", recipients: ($E | map({artifactId, email: $to, subject: (\"[Test] \" + .subject)})), emailBodies: ($E | map({artifactId, representationRevisionId}))} end; result | .recipients // []",
+        "emailBodies": "def isws: (. >= 9 and . <= 13) or . == 32 or . == 160 or . == 5760 or (. >= 8192 and . <= 8202) or . == 8232 or . == 8233 or . == 8239 or . == 8287 or . == 12288 or . == 65279; def jstrim: explode as $e | ($e | length) as $n | (first(range(0; $n) | select($e[.] | isws | not)) // $n) as $a | (first(range($n - 1; -1; -1) | select($e[.] | isws | not)) // -1) as $b | if $a > $b then \"\" else ($e[$a:$b + 1] | implode) end; def trimmed: if type == \"string\" and (jstrim != \"\") then jstrim else null end; def hostchar: (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) or . == 45; def boxchar: hostchar or (. as $c | any(33, 35, 36, 37, 38, 39, 42, 43, 47, 61, 63, 94, 95, 96, 123, 124, 125, 126; . == $c)); def boxok: length <= 64 and (split(\".\") | length > 0 and all(.[]; length > 0 and (explode | all(.[]; boxchar)))); def hostok: length <= 253 and (split(\".\") | length > 1 and all(.[]; length > 0 and length <= 63 and (startswith(\"-\") or endswith(\"-\") | not) and (explode | all(.[]; hostchar))) and (.[-1] | explode | all(.[]; . >= 48 and . <= 57) | not)); def addressok: type == \"string\" and length <= 254 and (split(\"@\") | length == 2 and (.[0] | boxok) and (.[1] | hostok)); def result: (.address | trimmed) as $to | (if (.recipients | type) == \"array\" and (.bodies | type) == \"array\" and (.recipients[0] | type) == \"object\" and (.bodies[0] | type) == \"object\" and (.bodies[0].artifactId | type) == \"string\" and .bodies[0].artifactId == .recipients[0].artifactId and all(.recipients[]; type == \"object\" and (.email | type) == \"string\") then [{artifactId: .bodies[0].artifactId, representationRevisionId: .bodies[0].representationRevisionId, subject: .recipients[0].subject}] else [] end) as $E | if $to == null or $to == \"[Approved by operator]\" then {sentence: \"No test address was given, so nothing is sent.\"} elif ($to | addressok) | not then {sentence: \"The test address is not one email address, so nothing is sent.\"} elif ($E | type) != \"array\" or ($E | length) == 0 then {sentence: \"The approved emails of this run could not be checked, so nothing is sent.\"} elif any(.recipients[]; (.email | trimmed // \"\" | ascii_downcase) == ($to | ascii_downcase)) then {sentence: \"The test address is the address of a recipient of these emails, so nothing is sent. Use an address that is not on the list.\"} else {verdict: \"ok\", recipients: ($E | map({artifactId, email: $to, subject: (\"[Test] \" + .subject)})), emailBodies: ($E | map({artifactId, representationRevisionId}))} end; result | .emailBodies // []"
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "test_address_branch": {
+      "component_type": "BranchingNode",
+      "id": "test_address_branch",
+      "name": "Go on only when the check says ok",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "ok goes on to test_send; every other verdict ends the run before any card."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "ok"
+      ],
+      "mapping": {
+        "ok": "ok"
+      }
+    },
+    "test_address_refuse": {
+      "component_type": "ApiNode",
+      "id": "test_address_refuse",
+      "name": "Fail the run with the sentence of the check",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "{{ sentence }}"
+        },
+        "agent_run_id": "{{ agent_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "No test address was given, so nothing is sent."
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/email-delivery-agent",
+          "description": "Fails the run with the sentence of the check, so the send card is never reached."
+        }
+      }
+    },
+    "test_address_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "test_address_refused",
+      "name": "Nothing is sent",
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "No test address was given, so nothing is sent."
+        }
+      ],
+      "message": "{{ sentence }}",
+      "metadata": {
+        "cinatra": {
+          "purpose": "plain-language-ending-of-a-refused-send-read",
+          "description": "Reached only if the step before it does not fail the run: the same sentence, then the end. The send is never reached from here."
+        }
+      }
+    },
+    "test_send": {
+      "component_type": "ApiNode",
+      "id": "test_send",
+      "name": "Send the test email",
+      "url": "{{CINATRA_BASE_URL}}/api/llm-bridge",
+      "http_method": "POST",
+      "data": {
+        "agent_id": "email-delivery-agent",
+        "system": "You send the test emails a person approved, one tool call for each. Return a single JSON object {\"answer\": \"<one short neutral line>\"}, nothing else.\n\nThe application asked the person before this step runs: it held the run in front of you on its own publish card, and you run only after the person chose to send there. Ask nothing of your own and never wait for a person.\n\n## What you are given\n\nThe user message lists the approved emails, one per line, each as a JSON object with exactly two members: `artifactId` and `representationRevisionId`. That list is all you are given.\n\n## Tool discipline\n\nYou may call exactly one tool: `email_send`. Call nothing else.\n\n## What you do\n\n1. For EACH line of the list, in the order given, call `email_send` exactly once with only the two members of that line, copied exactly: `{ \"artifactId\": <artifactId>, \"representationRevisionId\": <representationRevisionId> }`.\n2. Never pass a recipient, a subject, a body or any other argument. The application fills the recipient, the subject and the text from what the person approved, and it refuses a call that carries any of them.\n3. Never call `email_send` twice for one line, and never for an id that is not on the list.\n4. When a call is refused or fails, do not retry it: go on with the next line.\n5. When every line was tried once, return {\"answer\": \"Each approved test email was tried once.\"}. Report no count and no result of your own: the step after you reads from the application which emails were handed to the mail connector.",
+        "user": "{# pyagentspec-input-hint: {{ senderEmail }} {{ recipients }} {{ emailBodies }} #}{% if senderEmail is defined and recipients is defined %}{% endif %}Send each approved test email once.\n\nApproved emails:\n{% for b in emailBodies %}{% if b is mapping %}{\"artifactId\": {{ b['artifactId'] | tojson }}, \"representationRevisionId\": {{ b['representationRevisionId'] | tojson }}}\n{% endif %}{% endfor %}",
+        "cinatra_llm": {
+          "preferredProvider": "openai",
+          "preferredModel": "gpt-5.5"
+        }
+      },
+      "inputs": [
+        {
+          "title": "senderEmail",
+          "type": "string",
+          "description": "The mailbox the test email is sent from, as the sender check settled it (sender_value), the same one the real send uses; the publish card shows it as From"
+        },
+        {
+          "title": "recipients",
+          "type": "array",
+          "description": "One line, for the test email: the artifact id of the first approved email, the typed test address and the subject the test email is sent with (the email's subject with \"[Test] \" before it). The host fills the address and the subject of the email_send call from the line that carries the call's artifact id. When the workspace's development-mode recipient override is on, the email pipeline mails the override address instead, which the card does not show",
+          "json_schema": {
+            "type": "array",
+            "maxItems": 1,
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "title": "emailBodies",
+          "type": "array",
+          "description": "The approved email the test sends, one artifact revision: the first of the list the real send mails. The publish card's Email row shows it. The model is given only the two ids and calls email_send once with them; the host fills the text of the call from that revision and refuses a call for an item the card did not show",
+          "json_schema": {
+            "type": "array",
+            "maxItems": 1,
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "representationRevisionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "artifactId",
+                "representationRevisionId"
+              ]
+            }
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "title": "answer",
+          "type": "string",
+          "description": "One short neutral line from the model once it tried every approved email. Nothing reads it as a result: the step after the send reads from the host which emails were handed to the mail connector."
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "email_send",
+          "requiresApproval": false,
+          "publishes": true,
+          "publishRows": [
+            {
+              "label": "From",
+              "input": "senderEmail"
+            },
+            {
+              "kind": "list",
+              "label": "Test email",
+              "input": "recipients",
+              "columns": [
+                {
+                  "label": "To",
+                  "field": "email"
+                },
+                {
+                  "label": "Subject",
+                  "field": "subject"
+                }
+              ]
+            },
+            {
+              "kind": "artifacts",
+              "label": "Email",
+              "input": "emailBodies"
+            }
+          ],
+          "tools": [
+            "email_send"
+          ],
+          "packageName": "@cinatra-ai/email-delivery-agent",
+          "description": "The test send, a publishing step with its own release card. The test sends one email only: the first approved email of the list, with \"[Test] \" before its subject. The other emails are not test-sent; they are listed on the send card that follows the test. Limit: a fault in the text of a later email is not seen in the test. A decline ends the run, so the send card is never reached."
+        }
+      }
+    },
+    "test_items_used": {
+      "component_type": "ApiNode",
+      "id": "test_items_used",
+      "name": "Read whether the test email was handed over",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_decision_items_used",
+        "input": {
+          "stepId": "test_send"
+        },
+        "agent_run_id": "{{ agent_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "agent_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "decisionUsedWhole",
+          "type": "boolean",
+          "description": "True when one call used the released decision of the send as a whole instead of item by item."
+        },
+        {
+          "title": "items",
+          "type": "array",
+          "description": "Each email the publish card showed in its Emails row, in the card's order, with used true when a call of the send step claimed it for sending (handed it to the mail connector) and the time of that claim. A claim is made before the call runs and stays when the call then fails, so used true is not a delivery receipt.",
+          "json_schema": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "representationRevisionId": {
+                  "type": "string"
+                },
+                "used": {
+                  "type": "boolean"
+                },
+                "usedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "artifactId",
+                "representationRevisionId",
+                "used"
+              ]
+            }
+          }
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/email-delivery-agent",
+          "publishes": false,
+          "description": "The host's own record of the test card's email. Handed over is not delivered: the send card asks the person to look at the test email before the send is allowed."
+        }
+      }
+    },
+    "test_sent_wrap": {
+      "component_type": "PluginTemplateNode",
+      "id": "test_sent_wrap",
+      "name": "Hand the record of the test email to its check",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Passes on the host's record of the test send, the email the test card showed and the address it went to."
+        }
+      },
+      "inputs": [
+        {
+          "title": "items",
+          "type": "array",
+          "default": []
+        },
+        {
+          "title": "tested",
+          "type": "array",
+          "default": []
+        },
+        {
+          "title": "recipients",
+          "type": "array",
+          "default": []
+        }
+      ],
+      "outputs": [
+        {
+          "title": "output",
+          "type": "string"
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "template": "{\"tested\": {{ tested | tojson | replace('`', '\\\\u0060') }}, \"items\": {{ items | tojson | replace('`', '\\\\u0060') }}, \"recipients\": {{ recipients | tojson | replace('`', '\\\\u0060') }}}",
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "test_sent_check": {
+      "component_type": "PluginExtractNode",
+      "id": "test_sent_check",
+      "name": "Check that the test email was handed over",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "Answers ok, with the address the test email went to, only when the host recorded the test email, the same artifact and revision, as handed over. Anything else ends the run before the send card."
+        }
+      },
+      "inputs": [
+        {
+          "title": "text",
+          "type": "string"
+        }
+      ],
+      "outputs": [
+        {
+          "title": "verdict",
+          "type": "string",
+          "default": ""
+        },
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The test email was not handed to the mail connector, so nothing is sent to the list."
+        },
+        {
+          "title": "testAddress",
+          "type": "string",
+          "default": "",
+          "description": "The address the test email went to, given only when the host recorded it as handed over. The send card shows it."
+        }
+      ],
+      "branches": [
+        "next"
+      ],
+      "input_mapping": {},
+      "output_mapping": {},
+      "output_values": {
+        "verdict": "def sent: (.items | type) == \"array\" and (.items | length) == 1 and (.items[0] | type) == \"object\" and .items[0].used == true and (.tested | length) == 1 and (.items[0] | [.artifactId, .representationRevisionId]) == (.tested[0] | [.artifactId, .representationRevisionId]) and (.recipients | length) == 1 and .recipients[0].artifactId == .tested[0].artifactId and (.recipients[0].email | type) == \"string\" and .recipients[0].email != \"\"; if sent then \"ok\" else \"refused\" end",
+        "sentence": "def sent: (.items | type) == \"array\" and (.items | length) == 1 and (.items[0] | type) == \"object\" and .items[0].used == true and (.tested | length) == 1 and (.items[0] | [.artifactId, .representationRevisionId]) == (.tested[0] | [.artifactId, .representationRevisionId]) and (.recipients | length) == 1 and .recipients[0].artifactId == .tested[0].artifactId and (.recipients[0].email | type) == \"string\" and .recipients[0].email != \"\"; if sent then \"\" else \"The test email was not handed to the mail connector, so nothing is sent to the list.\" end",
+        "testAddress": "def sent: (.items | type) == \"array\" and (.items | length) == 1 and (.items[0] | type) == \"object\" and .items[0].used == true and (.tested | length) == 1 and (.items[0] | [.artifactId, .representationRevisionId]) == (.tested[0] | [.artifactId, .representationRevisionId]) and (.recipients | length) == 1 and .recipients[0].artifactId == .tested[0].artifactId and (.recipients[0].email | type) == \"string\" and .recipients[0].email != \"\"; if sent then .recipients[0].email else \"\" end"
+      },
+      "llm_config": null,
+      "retry": false,
+      "component_plugin_name": "NodesPlugin",
+      "component_plugin_version": "26.1.0"
+    },
+    "test_sent_branch": {
+      "component_type": "BranchingNode",
+      "id": "test_sent_branch",
+      "name": "Go on only when the check says ok",
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "description": "ok goes on to send, the real send with its own card; every other verdict ends the run before that card."
+        }
+      },
+      "inputs": [
+        {
+          "title": "verdict",
+          "type": "string"
+        }
+      ],
+      "outputs": [],
+      "branches": [
+        "default",
+        "ok"
+      ],
+      "mapping": {
+        "ok": "ok"
+      }
+    },
+    "test_sent_refuse": {
+      "component_type": "ApiNode",
+      "id": "test_sent_refuse",
+      "name": "Fail the run with the sentence of the check",
+      "url": "{{CINATRA_BASE_URL}}/api/agents/passthrough",
+      "http_method": "POST",
+      "data": {
+        "tool": "run_refuse",
+        "input": {
+          "sentence": "{{ sentence }}"
+        },
+        "agent_run_id": "{{ agent_run_id }}"
+      },
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The test email was not handed to the mail connector, so nothing is sent to the list."
+        },
+        {
+          "title": "agent_run_id",
+          "type": "string",
+          "default": ""
+        }
+      ],
+      "outputs": [
+        {
+          "title": "ok",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "metadata": {
+        "cinatra": {
+          "riskClass": "read_only",
+          "requiresApproval": false,
+          "packageName": "@cinatra-ai/email-delivery-agent",
+          "description": "Fails the run with the sentence of the check, so the send card is never reached."
+        }
+      }
+    },
+    "test_sent_refused": {
+      "component_type": "OutputMessageNode",
+      "id": "test_sent_refused",
+      "name": "Nothing is sent to the list",
+      "inputs": [
+        {
+          "title": "sentence",
+          "type": "string",
+          "default": "The test email was not handed to the mail connector, so nothing is sent to the list."
+        }
+      ],
+      "message": "{{ sentence }}",
+      "metadata": {
+        "cinatra": {
+          "purpose": "plain-language-ending-of-a-refused-send-read",
+          "description": "Reached only if the step before it does not fail the run: the same sentence, then the end. The send is never reached from here."
         }
       }
     }
