@@ -1,7 +1,7 @@
 // The first mails are read by the delivery agent's own steps (cinatra-ai/cinatra#6837).
 //
 // The flow carries a copy of the steps with which the delivery agent reads and
-// checks the mails of a send. fixtures/email-delivery-agent-0.1.9.oas.json is that
+// checks the mails of a send. fixtures/email-delivery-agent-0.1.10.oas.json is that
 // agent's flow, byte for byte, with the test email that goes out before its send
 // (cinatra-ai/cinatra#4860). These arms hold every copied step
 // equal to it, name what is left out, and hold the wiring of the copy to the
@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (...p) => readFileSync(join(here, ...p));
-const FIXTURE = read("fixtures", "email-delivery-agent-0.1.9.oas.json");
+const FIXTURE = read("fixtures", "email-delivery-agent-0.1.10.oas.json");
 const source = JSON.parse(FIXTURE);
 const oas = JSON.parse(read("..", "cinatra", "oas.json"));
 const pkg = JSON.parse(read("..", "package.json"));
@@ -39,15 +39,15 @@ const isStep = (id) => !/Edge$/.test(steps[id].component_type);
 const record = copy.metadata.cinatra;
 const leftOut = record.embeddedDifferences.filter((d) => d.path === "").map((d) => d.step);
 
-test("the fixture is the delivery agent's flow at version 0.1.9, byte for byte", () => {
+test("the fixture is the delivery agent's flow at version 0.1.10, byte for byte", () => {
   const blob = createHash("sha1").update(`blob ${FIXTURE.length}\0`).update(FIXTURE).digest("hex");
   assert.equal(blob, "3428991216dbfa1a07d0bc96ea25033f7b6e7aab");
   assert.equal(record.packageName, PACKAGE);
-  assert.equal(record.packageVersion, "0.1.9");
+  assert.equal(record.packageVersion, "0.1.10");
   const edge = pkg.cinatra.dependencies.find((d) => d.packageName === PACKAGE);
   assert.equal(edge?.kind, "agent");
   assert.equal(edge.requirement, "required");
-  assert.equal(edge.versionConstraint.range, "^0.1.9");
+  assert.equal(edge.versionConstraint.range, "^0.1.10");
 });
 
 test("every copied step equals the source's step, but for what the end hands on and the key about publishing", () => {
