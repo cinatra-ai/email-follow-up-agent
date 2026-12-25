@@ -376,14 +376,17 @@ test("the text a follow-up continues from is the released one", () => {
 
 // ---- the first mails are read as the delivery agent reads them ----
 
-/** What the delivery agent's published flow would mail for a campaign, or null when it refuses. */
+/**
+ * What the delivery agent's flow would mail for a campaign, or null when it refuses. Its reading ends in front of
+ * the test email (cinatra-ai/cinatra#4860), which takes the same recipients and bodies as the send.
+ */
 function readByDelivery(c) {
   const host = (tool, input) => {
     if (tool === "run_refuse") throw new RunRefused(input.sentence);
     return reads(c)(tool, input);
   };
   try {
-    const { produced } = trace(delivery, { from: "send_inputs_wrap", stops: ["send"], given: startOf(c), host });
+    const { produced } = trace(delivery, { from: "send_inputs_wrap", stops: ["test_address_gate"], given: startOf(c), host });
     const people = produced.get("resolve_send.recipients");
     return produced.get("resolve_send.emailBodies").map((b, i) => [b.contactId, people[i].name, b.recipientEmail, people[i].company, b.subject, c.released.find((r) => r.artifactId === b.artifactId).text]);
   } catch (e) {

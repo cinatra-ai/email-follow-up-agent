@@ -2,7 +2,8 @@
 //
 // The flow carries a copy of the steps with which the delivery agent reads and
 // checks the mails of a send. fixtures/email-delivery-agent-0.1.9.oas.json is that
-// agent's flow as published, byte for byte. These arms hold every copied step
+// agent's flow, byte for byte, with the test email that goes out before its send
+// (cinatra-ai/cinatra#4860). These arms hold every copied step
 // equal to it, name what is left out, and hold the wiring of the copy to the
 // source's own wiring. A later version of the delivery agent is taken by
 // replacing the fixture, and then shows here as a difference.
@@ -40,7 +41,7 @@ const leftOut = record.embeddedDifferences.filter((d) => d.path === "").map((d) 
 
 test("the fixture is the delivery agent's flow at version 0.1.9, byte for byte", () => {
   const blob = createHash("sha1").update(`blob ${FIXTURE.length}\0`).update(FIXTURE).digest("hex");
-  assert.equal(blob, "5b141820f03270fc1584b8da3c0be7edf382b7ae");
+  assert.equal(blob, "3428991216dbfa1a07d0bc96ea25033f7b6e7aab");
   assert.equal(record.packageName, PACKAGE);
   assert.equal(record.packageVersion, "0.1.9");
   const edge = pkg.cinatra.dependencies.find((d) => d.packageName === PACKAGE);
@@ -74,7 +75,8 @@ test("the copy names every difference it has, each with its reason, and no other
   assert.deepEqual(record.embeddedDifferences.filter((d) => d.path !== "").map((d) => [d.step, d.path]), [["resolve_send", "/metadata/cinatra/publishes"], ["end", "/outputs"]]);
   assert.ok(record.embeddedDifferences.every((d) => typeof d.reason === "string" && d.reason.trim() !== ""));
   assert.ok(leftOut.includes("send"), "the copy sends");
-  assert.ok(leftOut.every((id) => /^(sender_|file_|read_file_list$|send$|read_items_used$|delivery_summary$)/.test(id)), leftOut.join(", "));
+  assert.ok(leftOut.includes("test_send"), "the copy sends a test email");
+  assert.ok(leftOut.every((id) => /^(sender_|file_|test_|read_file_list$|send$|read_items_used$|delivery_summary$)/.test(id)), leftOut.join(", "));
 });
 
 test("the copied steps are wired as in the source, from the first check to the end of the reading", () => {
