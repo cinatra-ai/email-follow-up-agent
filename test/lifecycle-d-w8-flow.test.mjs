@@ -89,8 +89,8 @@ test("(19) the run ends in plain language, never in the envelope", () => {
   assert.ok(hasEdge("decisions_branch", "followup_summary"), "a run with no approved mail does not pass the closing statement");
   assert.deepEqual(
     refs.end.outputs.map((o) => o.title),
-    ["followUpBundles", "followupBundleRef"],
-    "the end node no longer carries the values the run hands on",
+    ["followUpBundles"],
+    "the end node carries something else than the approved mails",
   );
 });
 

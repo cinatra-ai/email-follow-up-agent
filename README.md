@@ -10,9 +10,9 @@ Write the follow-up mails of an email outreach campaign: one mail for each recip
 
 **Review.** A person reviews each mail in the application while the run waits. The run then reads the decision on each mail. An approved mail is handed on at the approved revision, with the text of that revision and the subject this agent wrote. A mail that was not approved is not handed on. A note sent with an approval changes nothing. When the review is waived, every mail is handed on. An answer that does not state one decision on each mail ends the run, and nothing is handed on.
 
-**Result.** One bundle for each follow-up day that has a mail to hand on, in the form the delivery agent reads: the mails, the approved revision of each, the recipient list and the call to action.
+**Result.** One bundle for each follow-up day that has a mail to hand on, in the form the delivery agent reads: the mails, the approved revision of each, the recipient list and the call to action. The run hands on nothing else: no reference to the saved record of all written mails, which also holds the mails that were not approved.
 
-**Failure modes.** A run ends with one sentence that names the reason when a mail is missing or there twice, names somebody who was not handed in, lacks the call to action, or repeats the text of another mail. It also ends that way when an approved text cannot be read or lacks the call to action. When no mail was approved, the run closes with a sentence that says so.
+**Failure modes.** A run ends with one sentence that names the reason when a mail is missing or there twice, names somebody who was not handed in, lacks the call to action, or repeats the text of another mail. The same checks hold again after the review for the mails that are handed on, because a mail can be made again during the review. A run also ends that way when an approved text cannot be read. When no mail was approved, the run closes with a sentence that says so.
 
 ## Works with
 
