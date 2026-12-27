@@ -76,6 +76,7 @@ test("6a — the produced extension is a required artifact dependency", () => {
   const edge = artifactDependencies.find((d) => d.packageName === EMAIL);
   assert.ok(edge, "no artifact dependency on " + EMAIL);
   assert.equal(edge.requirement, "required");
+  assert.equal(edge.edgeType, "runtime");
 });
 
 test("6a — the filing step resolves the declaration, with no end-node binding beside it", () => {
