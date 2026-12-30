@@ -13,6 +13,12 @@
   "cinatra": {
     "apiVersion": "cinatra.ai/v1",
     "kind": "agent",
+    "sdkAbiRange": "^2",
+    "llmRequirements": [
+      {
+        "preferredProvider": "openai"
+      }
+    ],
     "displayName": "Email Follow-up Agent",
     "dependencies": [
       {
